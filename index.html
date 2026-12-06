@@ -108,6 +108,17 @@ table.list.draw tr.bad td{background:#fbe3e0}
 #display .alltbl tr.top td{background:#e2c57a;border-bottom-color:#c9a95a}
 #display .alltbl tr.top td:first-child{color:var(--red);font-weight:900;font-family:"Noto Serif TC",serif}
 #display .alltbl tr.top td.tt{color:var(--ink)}
+#loginbtn{position:fixed;left:10px;bottom:10px;background:transparent;color:var(--gold);border:1px solid var(--gold);border-radius:6px;padding:6px 12px;font-size:13px;opacity:.55}
+#loginbtn:hover{opacity:1}
+#netbad{position:fixed;left:50%;top:8px;transform:translateX(-50%);background:var(--red);color:#fff;padding:6px 14px;border-radius:6px;font-size:14px;font-weight:700}
+@media (max-width:700px){
+  #admin header{padding:10px 12px;gap:8px}
+  #admin header h1{font-size:18px}
+  .hbtn{padding:5px 8px;font-size:13px}
+  main#page{padding:10px}
+  .card{padding:12px}
+  .drawin{width:70px}
+}
 #dicebtn{position:fixed;right:2vw;bottom:2vh;background:var(--red);color:#fff;border:0;border-radius:.6vw;padding:1vh 1.4vw;font-size:1.4vw;font-weight:900;opacity:.85}
 #dice{position:fixed;inset:0;background:rgba(10,25,20,.86);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3vh;z-index:9}
 #dice .dz{display:flex;gap:2vw}
@@ -130,6 +141,8 @@ table.list.draw tr.bad td{background:#fbe3e0}
     <button class="hbtn" onclick="exportJSON()">匯出備份</button>
     <label class="hbtn">匯入備份<input type="file" accept=".json" class="hidden" onchange="importJSON(this)"></label>
     <button class="hbtn" onclick="exportCSV()">匯出成績 CSV</button>
+    <span id="syncLabel" class="note" style="color:#cfc2a0"></span>
+    <button class="hbtn" id="logoutBtn" onclick="if(confirm('登出管理員？這支裝置之後就只能看。'))logout()">登出</button>
   </header>
   <nav class="steps" id="steps"></nav>
   <main id="page"></main>
@@ -139,6 +152,8 @@ table.list.draw tr.bad td{background:#fbe3e0}
 <div id="display" class="hidden">
   <div id="dview"></div>
   <button id="dicebtn" onclick="openDice()">擲骰子決定莊家</button>
+  <button id="loginbtn" class="hidden" onclick="login()">管理員登入</button>
+  <div id="netbad" style="display:none">連不到雲端，顯示的可能不是最新成績</div>
   <div id="dice" class="hidden">
     <button class="x" onclick="closeDice()">關閉</button>
     <div class="dz"><div class="die">?</div><div class="die">?</div><div class="die">?</div></div>
@@ -189,7 +204,66 @@ const bc = ('BroadcastChannel' in window) ? new BroadcastChannel('mj-tournament'
 function save(){
   try{ localStorage.setItem(KEY, JSON.stringify(S)); }catch(e){ alert('瀏覽器無法儲存資料，請匯出備份！'); }
   if(bc) bc.postMessage('update');
+  if(API && isAdmin) schedulePush();
 }
+
+/* ============================================================
+   雲端同步（Google Apps Script）
+   管理員輸入密碼後才能寫入；其他人只能看。API 留空＝只存在這台電腦（離線模式）
+   ============================================================ */
+const API_DEFAULT = 'https://script.google.com/macros/s/AKfycbziJwLRvb4g2BRIS-NBCZ5ELQ5hnJOGNz2c9zulgETup9HdT1StHhPQcd1Yp_oAlKD1Eg/exec';   // ← 部署 Apps Script 後，把網址貼在這裡
+const API_PARAM = new URLSearchParams(location.search).get('api');
+const API = API_PARAM || API_DEFAULT;
+const homeURL = () => location.pathname + (API_PARAM ? '?api='+encodeURIComponent(API_PARAM) : '');
+const PWKEY = 'mj-admin-pw';
+const isDisplayParam = new URLSearchParams(location.search).has('display');
+const isAdmin = !isDisplayParam && (!API || !!localStorage.getItem(PWKEY));
+let rev=-1, pushing=false, dirty=false, pushT=null;
+function cloudData(){ const o=Object.assign({},S); delete o.tab; return JSON.stringify(o); }
+function setSync(msg, bad){ const el=document.getElementById('syncLabel'); if(el){ el.textContent=msg; el.style.color=bad?'#ffb4a8':'#cfc2a0'; } }
+function schedulePush(){ dirty=true; clearTimeout(pushT); pushT=setTimeout(push,400); setSync('同步中…'); }
+async function push(){
+  if(pushing) return; pushing=true; dirty=false; setSync('同步中…');
+  try{
+    const r=await fetch(API,{method:'POST',body:JSON.stringify({pw:localStorage.getItem(PWKEY)||'', data:cloudData()})}).then(r=>r.json());
+    if(r.ok){ rev=r.rev; setSync('✓ 已同步 '+new Date().toLocaleTimeString('zh-TW',{hour12:false})); }
+    else if(r.error==='密碼錯誤'){ pushing=false; setSync('密碼錯誤，請重新登入',true); alert('管理員密碼錯誤或已更改，請重新登入。'); logout(); return; }
+    else { setSync('同步失敗：'+r.error,true); }
+  }catch(e){ setSync('同步失敗（網路不穩），自動重試中…',true); dirty=true; pushing=false; clearTimeout(pushT); pushT=setTimeout(push,4000); return; }
+  pushing=false;
+  if(dirty) push();
+}
+async function pull(){
+  if(!API) return;
+  if(isAdmin && (pushing||dirty)) return;
+  try{
+    const r=await fetch(API+(API.includes('?')?'&':'?')+'since='+rev).then(r=>r.json());
+    if(r.data && r.rev!==rev){
+      if(isAdmin && (pushing||dirty)) return;
+      rev=r.rev; const tab=S.tab;
+      S=Object.assign(blank(), JSON.parse(r.data)); S.tab=tab;
+      try{ localStorage.setItem(KEY, JSON.stringify(S)); }catch(e){}
+      if(isAdmin){ const a=document.activeElement; if(!(a && /INPUT|TEXTAREA|SELECT/.test(a.tagName))) renderAdmin(); }
+      else renderDisplay();
+    } else if(r.rev===0 && isAdmin && rev===-1){ rev=0; push(); }   // 雲端還沒有資料：把這台的資料傳上去
+    else rev=r.rev;
+    if(isAdmin && !dirty && !pushing) setSync('✓ 已同步');
+    const nb=document.getElementById('netbad'); if(nb) nb.style.display='none';
+  }catch(e){
+    if(isAdmin) setSync('連不到雲端，資料先存在這台',true);
+    const nb=document.getElementById('netbad'); if(nb) nb.style.display='';
+  }
+}
+async function login(){
+  const pw=prompt('管理員密碼'); if(!pw) return;
+  try{
+    const r=await fetch(API,{method:'POST',body:JSON.stringify({action:'check',pw})}).then(r=>r.json());
+    if(!r.ok){ alert(r.error||'密碼錯誤'); return; }
+    localStorage.setItem(PWKEY,pw);
+    location.href=homeURL();
+  }catch(e){ alert('連不到雲端，請確認網路。'); }
+}
+function logout(){ localStorage.removeItem(PWKEY); location.href=homeURL(); }
 const P = id => S.players.find(p=>p.id===id) || {name:'?', dept:''};
 const is32 = () => S.players.length === 32;
 const esc = s => String(s).replace(/[&<>"]/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -441,7 +515,7 @@ function pageDraw(){
 function setDraw(el){
   const v=el.value.trim()===''?null:Number(el.value);
   if(v==null) delete S.drawNo[el.dataset.pid]; else S.drawNo[el.dataset.pid]=v;
-  try{ localStorage.setItem(KEY, JSON.stringify(S)); }catch(e){}
+  save();
   drawRefresh();
 }
 function drawKey(e,el){
@@ -668,7 +742,7 @@ function pageProj(){
     <div class="row">${VIEWS.map(([k,l])=>`<button class="btn ${S.view===k?'':'sec'}" onclick="showOnProj('${k}')">${l}</button>`).join('')}</div></div>`;
 }
 function showOnProj(v){ S.view=v; save(); renderAdmin(); }
-function openDisplay(){ window.open(location.pathname+'?display','mjdisplay','width=1280,height=720'); }
+function openDisplay(){ window.open(location.pathname+'?display'+(API_PARAM?'&api='+encodeURIComponent(API_PARAM):''),'mjdisplay','width=1280,height=720'); }
 
 /* ---- 匯出入 ---- */
 function download(name, text, type){ const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([text],{type})); a.download=name; a.click(); setTimeout(()=>URL.revokeObjectURL(a.href),1000); }
@@ -757,7 +831,7 @@ function rollDice(){
 /* ============================================================
    啟動
    ============================================================ */
-const isDisplay = new URLSearchParams(location.search).has('display');
+const isDisplay = !isAdmin;   // 沒登入的人（或 ?display）都只看投影畫面
 function refresh(){ S=load(); if(isDisplay) renderDisplay(); else renderAdmin(); }
 if(bc) bc.onmessage=refresh;
 window.addEventListener('storage', e=>{ if(e.key===KEY) refresh(); });
@@ -767,6 +841,12 @@ if(isDisplay){ document.title='麻將錦標賽（投影）'; renderDisplay();
   let last=localStorage.getItem(KEY);
   setInterval(()=>{ const v=localStorage.getItem(KEY); if(v!==last){ last=v; refresh(); } },1500);
 } else renderAdmin();
+if(API){
+  if(isDisplay && !isDisplayParam) document.getElementById('loginbtn').classList.remove('hidden');
+  if(!isDisplay) setSync('連線中…'); else document.getElementById('logoutBtn')?.remove();
+  pull(); setInterval(pull, isDisplay?3000:8000);
+  document.addEventListener('visibilitychange',()=>{ if(!document.hidden) pull(); });
+} else document.getElementById('logoutBtn').remove();
 </script>
 </body>
 </html>
