@@ -500,10 +500,15 @@ function drawCheck(){
   S.players.forEach(p=>{ const v=S.drawNo[p.id]; if(v==null) return; if(!(Number.isInteger(v)&&v>=1&&v<=M)) bad.add(p.id); else (cnt[v]=cnt[v]||[]).push(p.id); });
   Object.values(cnt).forEach(a=>{ if(a.length>1) a.forEach(id=>dup.add(id)); });
   const filled=S.players.filter(p=>S.drawNo[p.id]!=null).length;
-  // 實際座位：把有效號碼由小到大排，依序坐 1、2、3…號
-  const seat={}; S.players.filter(p=>S.drawNo[p.id]!=null && !bad.has(p.id) && !dup.has(p.id))
-    .sort((a,b)=>S.drawNo[a.id]-S.drawNo[b.id]).forEach((p,k)=>seat[p.id]=k+1);
-  const gaps=[]; if(filled===n){ const top=Math.max(0,...Object.keys(cnt).map(Number)); for(let k=1;k<=top;k++) if(!cnt[k]) gaps.push(k); }
+  // 實際座位：號碼在 1–m（m＝人數）以內的照號碼坐；空出來的號碼由「最後面的號碼」補，
+  // 最大的號碼補最小的空位，例如 4 號沒人、最後是 27 號 → 27 號改坐 4 號
+  const valid=S.players.filter(p=>S.drawNo[p.id]!=null && !bad.has(p.id) && !dup.has(p.id));
+  const m=valid.length, seat={};
+  valid.forEach(p=>{ if(S.drawNo[p.id]<=m) seat[p.id]=S.drawNo[p.id]; });
+  const gapList=[]; for(let k=1;k<=m;k++) if(!cnt[k] || cnt[k].length!==1 || dup.has(cnt[k][0])) gapList.push(k);
+  const movers=valid.filter(p=>S.drawNo[p.id]>m).sort((a,b)=>S.drawNo[b.id]-S.drawNo[a.id]);
+  movers.forEach((p,k)=>seat[p.id]=gapList[k]);
+  const gaps = filled===n ? gapList : [];
   return {n, M, filled, bad, dup, seat, gaps, ok: n>=4 && n%4===0 && filled===n && !bad.size && !dup.size};
 }
 function pageDraw(){
@@ -516,7 +521,7 @@ function pageDraw(){
   const rows=S.players.map((p,i)=>({p,i}));
   return `<div class="card"><h2>輸入抽籤號碼</h2>
     <p class="note">抽到的號碼就是第一輪的座位號：1–16 號在 E501（A 桌 1–4、B 桌 5–8、C 桌 9–12、D 桌 13–16），17–32 號在 E502。輸入後按 Enter 跳到下一位。</p>
-    <p class="note"><b>不滿 32 人時：</b>號碼牌照樣用 1–${c.M}，沒人抽到的號碼會空出來，後面的號碼<b>依序往前補</b>空位，讓每桌都坐滿 4 人（座位欄會顯示補位後的實際座位）。所有人都打兩場。</p>
+    <p class="note"><b>不滿 32 人時：</b>號碼牌照樣用 1–${c.M}，沒人抽到的號碼會空出來，由<b>最後面的號碼補進空位</b>（最大的號碼補最小的空位），讓每桌都坐滿 4 人（座位欄會顯示補位後的實際座位）。所有人都打兩場。</p>
     <div id="drawStat"></div>
     <div class="row" style="margin-top:10px">
       <button class="btn" id="drawGo" onclick="applyDraw()">依號碼入座</button>
@@ -550,7 +555,7 @@ function drawRefresh(){
   if(c.n%4) msg+=`｜<b class="err">人數 ${c.n} 不是 4 的倍數，還差 ${4-c.n%4} 人才能每桌坐滿，請到「參賽名單」調整</b>`;
   if(c.dup.size) msg+=`｜<b class="err">重複：${[...c.dup].map(id=>P(id).name+' '+S.drawNo[id]).join('、')}</b>`;
   if(c.bad.size) msg+=`｜<b class="err">超出範圍 ${c.bad.size} 人（號碼要在 1–${c.M}）</b>`;
-  if(c.ok && c.gaps.length) msg+=`｜空號 ${c.gaps.join('、')}，後面的人已依序往前補`;
+  if(c.ok && c.gaps.length) msg+=`｜空號 ${c.gaps.join('、')}，已由最後面的號碼補上`;
   if(c.ok) msg+='｜<b style="color:var(--g)">全部正確，可以入座</b>';
   if(c.filled<c.n) msg+='<br><span class="note">還沒全部輸入完，座位欄是暫時的，輸入完才會固定。</span>';
   if(S.r1) msg+='<br><span class="note">第一輪已經分好桌；按「依號碼入座」會用這些號碼重新分桌。</span>';
