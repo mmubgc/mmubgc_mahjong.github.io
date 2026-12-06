@@ -531,7 +531,16 @@ function fromWait(id){ const p=S.waitlist.find(x=>x.id===id); if(!p) return; S.w
 function delWait(id){ if(!confirm('從候補刪除？')) return; S.waitlist=S.waitlist.filter(x=>x.id!==id); save(); renderAdmin(); }
 function delPlayer(id){ S.players=S.players.filter(p=>p.id!==id); save(); renderAdmin(); }
 function clearPlayers(){ S.players=[]; save(); renderAdmin(); }
-function loadPreset(){ S.players=presetPlayers(); save(); renderAdmin(); }
+function loadPreset(){
+  // 換回預設 32 人：候補清空（都回到名單裡），已輸入的抽籤號碼依姓名帶過去
+  const np=presetPlayers(), old=[...S.players, ...(S.waitlist||[])], nd={};
+  np.forEach(p=>{
+    const o=old.find(x=>x.name===p.name || REG_ALIAS[x.name]===p.name);
+    const src=o||p;
+    if(S.drawNo[src.id]!=null) nd[p.id]=S.drawNo[src.id];
+  });
+  S.players=np; S.waitlist=[]; S.drawNo=nd; save(); renderAdmin();
+}
 
 /* ---- 2. 抽籤號碼（號碼＝第一輪座位號） ---- */
 function seatOfNo(n){ const t=Math.floor((n-1)/4), i=(n-1)%4, s=seatInfo(t,i); return s?`${s.room} ${s.tk} 桌`:`第 ${t+1} 桌`; }
