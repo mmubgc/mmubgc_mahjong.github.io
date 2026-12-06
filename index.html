@@ -485,24 +485,30 @@ function loadPreset(){ S.players=presetPlayers(); save(); renderAdmin(); }
 
 /* ---- 2. 抽籤號碼（號碼＝第一輪座位號） ---- */
 function seatOfNo(n){ const t=Math.floor((n-1)/4), i=(n-1)%4, s=seatInfo(t,i); return s?`${s.room} ${s.tk} 桌`:`第 ${t+1} 桌`; }
+// 號碼牌是 1–32（人多於 32 時到人數為止）。沒到的人留下空號，後面的號碼依序往前補，讓每桌都坐滿
+const maxNo = () => Math.max(32, S.players.length);
 function drawCheck(){
-  const n=S.players.length, cnt={}, bad=new Set(), dup=new Set();
-  S.players.forEach(p=>{ const v=S.drawNo[p.id]; if(v==null) return; if(!(v>=1&&v<=n)) bad.add(p.id); else (cnt[v]=cnt[v]||[]).push(p.id); });
+  const n=S.players.length, M=maxNo(), cnt={}, bad=new Set(), dup=new Set();
+  S.players.forEach(p=>{ const v=S.drawNo[p.id]; if(v==null) return; if(!(Number.isInteger(v)&&v>=1&&v<=M)) bad.add(p.id); else (cnt[v]=cnt[v]||[]).push(p.id); });
   Object.values(cnt).forEach(a=>{ if(a.length>1) a.forEach(id=>dup.add(id)); });
   const filled=S.players.filter(p=>S.drawNo[p.id]!=null).length;
-  const missingNos=[]; for(let k=1;k<=n;k++) if(!cnt[k]) missingNos.push(k);
-  return {n, filled, bad, dup, missingNos, ok: n>=4 && n%4===0 && filled===n && !bad.size && !dup.size};
+  // 實際座位：把有效號碼由小到大排，依序坐 1、2、3…號
+  const seat={}; S.players.filter(p=>S.drawNo[p.id]!=null && !bad.has(p.id) && !dup.has(p.id))
+    .sort((a,b)=>S.drawNo[a.id]-S.drawNo[b.id]).forEach((p,k)=>seat[p.id]=k+1);
+  const gaps=[]; if(filled===n){ const top=Math.max(0,...Object.keys(cnt).map(Number)); for(let k=1;k<=top;k++) if(!cnt[k]) gaps.push(k); }
+  return {n, M, filled, bad, dup, seat, gaps, ok: n>=4 && n%4===0 && filled===n && !bad.size && !dup.size};
 }
 function pageDraw(){
   const c=drawCheck(), half=Math.ceil(S.players.length/2);
   const tbl=list=>`<table class="list draw"><tr><th>#</th><th>姓名</th><th>抽到號碼</th><th>座位</th></tr>${list.map(({p,i})=>{
     const v=S.drawNo[p.id];
     return `<tr id="dr-${p.id}"><td>${i+1}</td><td>${esc(p.name)}</td>
-      <td><input class="drawin" type="number" min="1" max="${c.n}" value="${v??''}" data-pid="${p.id}" oninput="setDraw(this)" onkeydown="drawKey(event,this)"></td>
+      <td><input class="drawin" type="number" min="1" max="${c.M}" value="${v??''}" data-pid="${p.id}" oninput="setDraw(this)" onkeydown="drawKey(event,this)"></td>
       <td class="note dseat"></td></tr>`;}).join('')}</table>`;
   const rows=S.players.map((p,i)=>({p,i}));
   return `<div class="card"><h2>輸入抽籤號碼</h2>
-    <p class="note">每位參賽者抽到的號碼就是第一輪的座位號：1–16 號在 E501（A 桌 1–4、B 桌 5–8、C 桌 9–12、D 桌 13–16），17–32 號在 E502。輸入後按 Enter 跳到下一位。</p>
+    <p class="note">抽到的號碼就是第一輪的座位號：1–16 號在 E501（A 桌 1–4、B 桌 5–8、C 桌 9–12、D 桌 13–16），17–32 號在 E502。輸入後按 Enter 跳到下一位。</p>
+    <p class="note"><b>不滿 32 人時：</b>號碼牌照樣用 1–${c.M}，沒人抽到的號碼會空出來，後面的號碼<b>依序往前補</b>空位，讓每桌都坐滿 4 人（座位欄會顯示補位後的實際座位）。所有人都打兩場。</p>
     <div id="drawStat"></div>
     <div class="row" style="margin-top:10px">
       <button class="btn" id="drawGo" onclick="applyDraw()">依號碼入座</button>
@@ -510,7 +516,7 @@ function pageDraw(){
     </div>
   </div>
   <div class="card"><div class="drawcols">${tbl(rows.slice(0,half))}${tbl(rows.slice(half))}</div></div>
-  <div class="card"><h2>場地圖預覽（依目前輸入的號碼）</h2><div class="vprev" id="drawMap"></div></div>`;
+  <div class="card"><h2>場地圖預覽（補位後的實際座位）</h2><div class="vprev" id="drawMap"></div></div>`;
 }
 function setDraw(el){
   const v=el.value.trim()===''?null:Number(el.value);
@@ -527,27 +533,29 @@ function drawRefresh(){
   const c=drawCheck();
   S.players.forEach(p=>{
     const tr=document.getElementById('dr-'+p.id); if(!tr) return;
-    const v=S.drawNo[p.id];
+    const v=S.drawNo[p.id], st=c.seat[p.id];
     tr.classList.toggle('bad', c.bad.has(p.id)||c.dup.has(p.id));
-    tr.querySelector('.dseat').textContent = c.bad.has(p.id)?`號碼要在 1–${c.n}`:c.dup.has(p.id)?'號碼重複':v!=null?seatOfNo(v):'';
+    tr.querySelector('.dseat').innerHTML = c.bad.has(p.id)?`號碼要在 1–${c.M}`:c.dup.has(p.id)?'號碼重複'
+      : st ? (st!==v ? `<b>→ ${st} 號</b> ${seatOfNo(st)}` : seatOfNo(st)) : '';
   });
   let msg=`已輸入 ${c.filled} / ${c.n} 人`;
+  if(c.n%4) msg+=`｜<b class="err">人數 ${c.n} 不是 4 的倍數，還差 ${4-c.n%4} 人才能每桌坐滿，請到「參賽名單」調整</b>`;
   if(c.dup.size) msg+=`｜<b class="err">重複：${[...c.dup].map(id=>P(id).name+' '+S.drawNo[id]).join('、')}</b>`;
-  if(c.bad.size) msg+=`｜<b class="err">超出範圍 ${c.bad.size} 人</b>`;
-  if(c.filled<c.n && c.missingNos.length<=12) msg+=`｜還沒人抽到：${c.missingNos.join('、')}`;
+  if(c.bad.size) msg+=`｜<b class="err">超出範圍 ${c.bad.size} 人（號碼要在 1–${c.M}）</b>`;
+  if(c.ok && c.gaps.length) msg+=`｜空號 ${c.gaps.join('、')}，後面的人已依序往前補`;
   if(c.ok) msg+='｜<b style="color:var(--g)">全部正確，可以入座</b>';
+  if(c.filled<c.n) msg+='<br><span class="note">還沒全部輸入完，座位欄是暫時的，輸入完才會固定。</span>';
   if(S.r1) msg+='<br><span class="note">第一輪已經分好桌；按「依號碼入座」會用這些號碼重新分桌。</span>';
   document.getElementById('drawStat').innerHTML=msg;
   document.getElementById('drawGo').disabled=!c.ok;
-  const names={}; S.players.forEach(p=>{ const v=S.drawNo[p.id]; if(v>=1&&v<=32&&!c.dup.has(p.id)) names[v]=p.name; });
+  const names={}; S.players.forEach(p=>{ const st=c.seat[p.id]; if(st&&st<=32) names[st]=p.name; });
   document.getElementById('drawMap').innerHTML=ROOMS.map(r=>`<div><h3>${r.room}</h3>${venueSVG(r.start,names)}</div>`).join('');
 }
 function applyDraw(){
   const c=drawCheck(); if(!c.ok) return;
   if(S.r1 && (Object.keys(S.r1pts).length||S.r2) && !confirm('重新分桌會清除第一輪、第二輪所有成績，確定？')) return;
-  const tables=Array.from({length:c.n/4},()=>[]);
-  S.players.forEach(p=>{ const v=S.drawNo[p.id]; tables[Math.floor((v-1)/4)][(v-1)%4]=p.id; });
-  S.r1={tables};
+  const order=S.players.slice().sort((a,b)=>c.seat[a.id]-c.seat[b.id]).map(p=>p.id);
+  S.r1={tables:chunk(order,4)};
   S.r1pts={}; S.r1order={}; S.r2=null; S.r2pts={}; S.r2order={}; S.winds={}; S.finalOrder=null;
   S.view='seat1'; S.tab='seat1'; save(); renderAdmin();
 }
