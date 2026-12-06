@@ -32,6 +32,7 @@ main{max-width:1180px;margin:0 auto;padding:24px}
 .btn:hover{background:var(--g3)}
 .btn.sec{background:#fff;color:var(--g);border:1px solid var(--g)}
 .btn.warn{background:var(--red)}
+.btn.sec.warn{background:#fff;color:var(--red);border-color:var(--red)}
 .btn:disabled{opacity:.4;cursor:not-allowed}
 .note{color:var(--muted);font-size:14px}
 .err{color:var(--red);font-size:14px;margin-top:6px}
@@ -436,8 +437,9 @@ function pagePlayers(){
     <textarea id="addNames" placeholder="例如：&#10;黃柏學" ${locked?'disabled':''}></textarea>
     <div class="row" style="margin-top:8px"><button class="btn" ${locked?'disabled':''} onclick="addNames()">加入名單</button>
     <button class="btn sec" ${locked?'disabled':''} onclick="if(confirm('把名單換成預設的 32 人？'))loadPreset()">載入預設 32 人</button>
-    <button class="btn sec warn" style="color:var(--red);border-color:var(--red)" ${locked?'disabled':''} onclick="if(confirm('清空所有選手？'))clearPlayers()">清空名單</button></div>
-    ${locked?'<p class="note">第一輪已分桌，名單已鎖定。要改名單請到「第一輪分桌」按「重新分桌」。</p>':''}
+    <button class="btn sec warn" ${locked?'disabled':''} onclick="if(confirm('清空所有選手？'))clearPlayers()">清空名單</button></div>
+    ${locked?`<div class="row" style="margin-top:10px;align-items:center"><span class="note">第一輪已經分桌，名單暫時鎖住（避免分好的桌被打亂）。</span>
+      <button class="btn sec warn" onclick="unlockPlayers()">解除鎖定，修改名單</button></div>`:''}
   </div>
   <div class="card"><h2>目前名單（${S.players.length} 人）</h2>
     ${S.players.length && S.players.length%4 ? `<p class="err">人數 ${S.players.length} 不是 4 的倍數，還差 ${4-S.players.length%4} 人才能剛好分桌。</p>`:''}
@@ -478,6 +480,12 @@ function addNames(){
   const seen=new Set(S.players.map(p=>p.name));
   document.getElementById('addNames').value.split(/\n/).map(s=>s.trim()).filter(Boolean).forEach(n=>{ if(!seen.has(n)){ seen.add(n); S.players.push({id:uid(),name:n,dept:''}); } });
   save(); renderAdmin();
+}
+function unlockPlayers(){
+  const hasScore = Object.keys(S.r1pts).length || S.r2;
+  if(!confirm(hasScore ? '解除鎖定會清除第一輪分桌和「所有已輸入的成績」，確定？（抽籤號碼會保留）' : '解除鎖定會清除第一輪分桌（抽籤號碼會保留），改完名單後再到「抽籤號碼」按「依號碼入座」。確定？')) return;
+  S.r1=null; S.r1pts={}; S.r1order={}; S.r2=null; S.r2pts={}; S.r2order={}; S.winds={}; S.finalOrder=null; S.r2stale=false;
+  S.view='list'; save(); renderAdmin();
 }
 function delPlayer(id){ S.players=S.players.filter(p=>p.id!==id); save(); renderAdmin(); }
 function clearPlayers(){ S.players=[]; save(); renderAdmin(); }
