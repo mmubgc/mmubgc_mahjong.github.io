@@ -1,0 +1,772 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>麻將錦標賽計分系統</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@500;900&family=Noto+Serif+TC:wght@900&display=swap" rel="stylesheet">
+<style>
+:root{
+  --g:#1f4a3e; --g2:#163a30; --g3:#3e6b55; --paper:#f6eedb; --cream:#efe3c4;
+  --gold:#c9a95a; --red:#b3282b; --ink:#2b1d16; --muted:#6b5d4f; --line:#d9cba8;
+}
+*{box-sizing:border-box}
+body{margin:0;font-family:"Noto Sans TC","Microsoft JhengHei",sans-serif;color:var(--ink);background:var(--paper)}
+button{font:inherit;cursor:pointer}
+.hidden{display:none !important}
+
+/* ---------- 管理頁 ---------- */
+#admin header{background:var(--g);color:var(--cream);padding:14px 24px;display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+#admin header h1{margin:0;font-size:22px;font-family:"Noto Serif TC",serif}
+#admin header .sp{flex:1}
+.hbtn{background:transparent;color:var(--cream);border:1px solid var(--gold);border-radius:6px;padding:6px 12px}
+.hbtn:hover{background:rgba(255,255,255,.08)}
+nav.steps{display:flex;gap:4px;padding:10px 24px;background:var(--g2);flex-wrap:wrap}
+nav.steps button{background:transparent;color:#cfc2a0;border:0;padding:8px 14px;border-radius:6px}
+nav.steps button.on{background:var(--paper);color:var(--g);font-weight:900}
+main{max-width:1180px;margin:0 auto;padding:24px}
+.card{background:#fff;border:1px solid var(--line);border-radius:10px;padding:18px 20px;margin-bottom:18px}
+.card h2{margin:0 0 12px;font-size:18px;color:var(--g)}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.btn{background:var(--g);color:#fff;border:0;border-radius:6px;padding:8px 16px}
+.btn:hover{background:var(--g3)}
+.btn.sec{background:#fff;color:var(--g);border:1px solid var(--g)}
+.btn.warn{background:var(--red)}
+.btn:disabled{opacity:.4;cursor:not-allowed}
+.note{color:var(--muted);font-size:14px}
+.err{color:var(--red);font-size:14px;margin-top:6px}
+.ok{color:var(--g3);font-size:14px}
+textarea,input[type=text],input[type=number],select{font:inherit;border:1px solid var(--line);border-radius:6px;padding:6px 8px;background:#fff}
+textarea{width:100%;min-height:90px}
+table.list{border-collapse:collapse;width:100%}
+table.list td,table.list th{border-bottom:1px solid #eee5cf;padding:6px 8px;text-align:left;font-size:15px}
+table.list th{color:var(--muted);font-weight:500}
+table.list td,table.list th{white-space:nowrap}
+table.list tr.top td{background:#efdca4}
+table.list.rank td{font-size:22px;padding:10px 12px}
+table.list.rank th{font-size:18px;padding:8px 12px}
+table.list.rank tr.top td{font-size:24px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:14px}
+.tcard{border:1px solid var(--line);border-radius:10px;padding:12px 14px;background:#fffdf7}
+.tcard h3{margin:0 0 8px;font-size:16px;color:var(--g);display:flex;justify-content:space-between;align-items:center}
+.tcard .pl{display:grid;grid-template-columns:28px 1fr 110px 24px;gap:6px;align-items:center;margin:4px 0}
+.tcard .pl input{width:100%;text-align:right}
+.tcard .rk{font-weight:900;color:var(--muted);text-align:center}
+.tcard .adv .nm{color:var(--g);font-weight:900}
+.tcard .sum{font-size:13px;margin-top:6px}
+.tag{display:inline-block;font-size:12px;padding:1px 7px;border-radius:10px;background:var(--cream);color:var(--g)}
+.tag.red{background:#f6dcd6;color:var(--red)}
+.mini{font-size:12px;padding:2px 6px;border:1px solid var(--line);background:#fff;border-radius:4px}
+.tiebox{background:#fff6e0;border:1px solid #e8c879;border-radius:6px;padding:6px 8px;margin-top:6px;font-size:13px}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;font-size:15px}
+
+/* ---------- 投影頁 ---------- */
+#display{min-height:100vh;background:var(--g);color:var(--cream);padding:3vh 3vw;position:relative;overflow:hidden}
+#display .dhead{display:flex;align-items:baseline;gap:2vw;border-bottom:2px solid var(--gold);padding-bottom:1.2vh;margin-bottom:2.5vh}
+#display .dhead h1{margin:0;font-family:"Noto Serif TC",serif;font-size:4.2vw;color:var(--paper);letter-spacing:.3vw}
+#display .dhead .sub{font-size:2.2vw;color:var(--gold);font-weight:900}
+#display .dgrid{display:grid;gap:1.6vw}
+#display .dt{background:var(--paper);color:var(--ink);border-radius:.8vw;padding:1.2vw 1.4vw;border:.25vw solid var(--gold)}
+#display .dt h2{margin:0 0 .8vh;font-size:2vw;color:var(--g);display:flex;justify-content:space-between}
+#display .dp{display:flex;justify-content:space-between;align-items:center;font-size:1.9vw;font-weight:900;padding:.5vh 0;border-bottom:1px dashed var(--line)}
+#display .dp:last-child{border-bottom:0}
+#display .dp .s{font-size:1.4vw;color:var(--muted);font-weight:500}
+#display .dp .pts{font-variant-numeric:tabular-nums}
+#display .dp.adv{color:var(--red)}
+#display .dp .wind{display:inline-block;width:2.4vw;height:2.4vw;line-height:2.4vw;text-align:center;border-radius:.4vw;background:var(--g);color:var(--paper);font-size:1.4vw;margin-right:.8vw}
+#display .order{font-size:1.3vw;color:var(--muted);margin-top:.6vh}
+#display .final{max-width:70vw;margin:4vh auto 0}
+#display .frow{display:grid;grid-template-columns:12vw 1fr 14vw;align-items:center;background:var(--paper);color:var(--ink);border-radius:.8vw;padding:1.6vh 2vw;margin-bottom:1.8vh;font-size:3vw;font-weight:900;border:.3vw solid var(--gold)}
+#display .frow .place{color:var(--red);font-family:"Noto Serif TC",serif}
+#display .frow .tot{text-align:right;font-variant-numeric:tabular-nums}
+#display .frow .det{font-size:1.4vw;color:var(--muted);font-weight:500;display:block}
+#display .big{font-size:3vw;text-align:center;margin-top:20vh;color:var(--paper)}
+#display .namewall{display:grid;grid-template-columns:repeat(8,1fr);gap:1vw}
+#display .namewall div{background:var(--paper);color:var(--ink);border-radius:.5vw;text-align:center;padding:1.2vh 0;font-size:1.8vw;font-weight:900}
+#display .vrooms{display:grid;grid-template-columns:1fr 1fr;gap:1.6vw}
+#display .vroom{background:var(--paper);border:.25vw solid var(--gold);border-radius:.8vw;padding:.8vw .8vw .5vw}
+#display .vroom h2{margin:0 0 .4vw;color:var(--g);font-family:"Noto Serif TC",serif;font-size:2.2vw;display:flex;justify-content:space-between;align-items:baseline}
+#display .vroom h2 small{font-family:"Noto Sans TC",sans-serif;font-size:1.2vw;color:var(--muted);font-weight:500}
+#display .vroom svg,.vprev svg{width:100%;height:auto;display:block}
+.drawcols{display:grid;grid-template-columns:1fr 1fr;gap:24px}
+@media (max-width:900px){.drawcols{grid-template-columns:1fr}}
+table.list.draw td{font-size:20px;padding:5px 8px}
+table.list.draw .dseat{font-size:16px}
+.drawin{width:90px;font-size:22px;padding:4px 8px;text-align:center;border:2px solid var(--line);border-radius:6px}
+.drawin:focus{border-color:var(--g);outline:none;background:#fffbe9}
+table.list.draw tr.bad td{background:#fbe3e0}
+#drawStat{font-size:17px;margin-top:6px}
+.vprev{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.vprev h3{margin:0 0 6px;color:var(--g)}
+#display .allwrap{display:grid;grid-template-columns:1fr 1fr;gap:2vw}
+#display .alltbl{width:100%;border-collapse:collapse;background:var(--paper);color:var(--ink);border-radius:.6vw;overflow:hidden;font-size:min(2.9vh,1.9vw);line-height:1.25;font-variant-numeric:tabular-nums}
+#display .alltbl th{background:var(--g2);color:var(--gold);font-weight:900;padding:.5vh .8vw;text-align:right;font-size:.8em}
+#display .alltbl td{padding:.55vh .8vw;text-align:right;border-bottom:1px solid var(--line)}
+#display .alltbl th:nth-child(-n+2),#display .alltbl td:nth-child(-n+2){text-align:left}
+#display .alltbl td.nm{font-weight:900}
+#display .alltbl td.tt{font-weight:900;color:var(--g)}
+#display .alltbl tr.top td{background:#e2c57a;border-bottom-color:#c9a95a}
+#display .alltbl tr.top td:first-child{color:var(--red);font-weight:900;font-family:"Noto Serif TC",serif}
+#display .alltbl tr.top td.tt{color:var(--ink)}
+#dicebtn{position:fixed;right:2vw;bottom:2vh;background:var(--red);color:#fff;border:0;border-radius:.6vw;padding:1vh 1.4vw;font-size:1.4vw;font-weight:900;opacity:.85}
+#dice{position:fixed;inset:0;background:rgba(10,25,20,.86);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3vh;z-index:9}
+#dice .dz{display:flex;gap:2vw}
+#dice .die{width:9vw;height:9vw;background:var(--paper);color:var(--red);border-radius:1.2vw;display:flex;align-items:center;justify-content:center;font-size:6vw;font-weight:900;font-family:"Noto Serif TC",serif}
+#dice .res{font-size:3.4vw;font-weight:900;color:var(--paper)}
+#dice .hint{font-size:1.6vw;color:var(--gold)}
+#dice .x{position:absolute;top:3vh;right:3vw;background:transparent;border:2px solid var(--gold);color:var(--cream);border-radius:.5vw;font-size:1.4vw;padding:.6vh 1vw}
+</style>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+</head>
+<body>
+
+<!-- ======================= 管理頁 ======================= -->
+<div id="admin" class="hidden">
+  <header>
+    <h1>麻將錦標賽 計分系統</h1>
+    <span class="note" style="color:#cfc2a0" id="modeLabel"></span>
+    <span class="sp"></span>
+    <button class="hbtn" onclick="openDisplay()">開投影頁</button>
+    <button class="hbtn" onclick="exportJSON()">匯出備份</button>
+    <label class="hbtn">匯入備份<input type="file" accept=".json" class="hidden" onchange="importJSON(this)"></label>
+    <button class="hbtn" onclick="exportCSV()">匯出成績 CSV</button>
+  </header>
+  <nav class="steps" id="steps"></nav>
+  <main id="page"></main>
+</div>
+
+<!-- ======================= 投影頁 ======================= -->
+<div id="display" class="hidden">
+  <div id="dview"></div>
+  <button id="dicebtn" onclick="openDice()">擲骰子決定莊家</button>
+  <div id="dice" class="hidden">
+    <button class="x" onclick="closeDice()">關閉</button>
+    <div class="dz"><div class="die">?</div><div class="die">?</div><div class="die">?</div></div>
+    <div class="res" id="diceRes">按「擲骰」開始</div>
+    <div class="hint">由擲骰者開始逆時針數：1、5、9、13、17 自己；2、6、10、14、18 下家；3、7、11、15 對家；4、8、12、16 上家</div>
+    <button class="btn warn" style="font-size:1.8vw;padding:1.2vh 3vw" onclick="rollDice()">擲骰</button>
+  </div>
+</div>
+
+<script>
+/* ============================================================
+   資料與儲存
+   ============================================================ */
+const KEY = 'mj-tournament-v1';
+const WINDS = ['東','南','西','北'];
+// 第二輪對照表：桌 -> {first:[第一輪桌號], second:[第一輪桌號]}（桌號 1–8）
+const R2MAP = {
+  A:{first:[1,5], second:[3,7]},
+  B:{first:[2,6], second:[4,8]},
+  C:{first:[3,7], second:[1,5]},
+  D:{first:[4,8], second:[2,6]},
+};
+const BASE = 10000;
+
+// 預設參賽名單（32 人，順序同簽到表編號 1–32）
+const PRESET = ['林冠錥','尤浩名','黃奎喨','陳哲鵬','黃柏學','周彥緯','廖奎旻','陳彥博','傅紹銘','洪宇瀚','高章翊','韓沛哲','鄭皓之','李愷彤','周紜霈','鄧翔軒','陳韻文','林緯豪','陳勉均','魏義麟','余洺緯','張鈞程','吳家椗','呂冠誼','洪瑞澤','林宏洋','廖佑錚','陳楚琪','呂昀軒','鍾鋆澈','何濬丞','黃嵩博'];
+const presetPlayers = () => PRESET.map((name,i)=>({id:'p'+String(i+1).padStart(2,'0'), name, dept:''}));
+function blank(){
+  return {
+    players:presetPlayers(), // {id,name,dept}
+    drawNo:{},           // 抽籤號碼 {pid: 號碼}，號碼＝第一輪座位號
+    r1:null,             // {tables:[[pid,pid,pid,pid],...]}
+    r1pts:{},            // {tableIdx: [n,n,n,n]}
+    r1order:{},          // 同分時手動排序 {tableIdx:[pid...]}
+    r2:null,             // {tables:{A:[pid...]}} 或開放賽制 {tables:[[...]]}
+    r2pts:{},
+    r2order:{},
+    winds:{},            // {tableKey:{pid:'東'}}
+    pen:[],              // {pid,round,amt,reason}
+    finalOrder:null,     // 總排名同分時手動排序 [pid...]
+    view:'list',         // 投影頁顯示哪個畫面
+    tab:'players',
+  };
+}
+let S = load();
+function load(){ try{ const v = JSON.parse(localStorage.getItem(KEY)); if(v) return Object.assign(blank(), v); }catch(e){} return blank(); }
+const bc = ('BroadcastChannel' in window) ? new BroadcastChannel('mj-tournament') : null;
+function save(){
+  try{ localStorage.setItem(KEY, JSON.stringify(S)); }catch(e){ alert('瀏覽器無法儲存資料，請匯出備份！'); }
+  if(bc) bc.postMessage('update');
+}
+const P = id => S.players.find(p=>p.id===id) || {name:'?', dept:''};
+const is32 = () => S.players.length === 32;
+const esc = s => String(s).replace(/[&<>"]/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+function shuffle(a){ a=a.slice(); for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1)); [a[i],a[j]]=[a[j],a[i]];} return a; }
+function chunk(a,n){ const r=[]; for(let i=0;i<a.length;i+=n) r.push(a.slice(i,i+n)); return r; }
+
+/* ============================================================
+   場地：E501 座位 1–16、E502 座位 17–32，每間 A–D 四桌
+   第一輪第 1–4 桌 = E501 A–D，第 5–8 桌 = E502 A–D
+   每桌座位從左上開始順時針
+   ============================================================ */
+const ROOMS = [{room:'E501', start:1}, {room:'E502', start:17}];
+const VT = [{k:'A',x:580,y:200},{k:'B',x:968,y:198},{k:'C',x:584,y:494},{k:'D',x:965,y:502}];
+const VS = [{dx:-104,dy:-72,rot:45},{dx:104,dy:-72,rot:-45},{dx:104,dy:72,rot:45},{dx:-104,dy:72,rot:-45}];
+function seatInfo(t,i){ return t<8 ? {room:t<4?'E501':'E502', tk:'ABCD'[t%4], no:t*4+i+1} : null; }
+function tableTitle(t){ const s=seatInfo(t,0); return `第 ${t+1} 桌`+(s?`｜${s.room} ${s.tk} 桌`:''); }
+function seatText(t,i){ const s=seatInfo(t,i); return s?`${s.no} 號`:`座位 ${i+1}`; }
+// names: {座位號: 名字}
+// big=true：只畫麻將桌區域（裁掉左邊堆放的桌子），名字放大，給投影用
+function venueSVG(start, names, big){
+  names=names||{};
+  const W=1240, H=big?760:720, X0=big?360:0;
+  const tY = t => big ? (t.y<350?215:545) : t.y;
+  const lab = big ? {off:60, w:160, h:54, fs:40} : {off:50, w:124, h:40, fs:27};
+  let s=`<svg viewBox="${X0} 0 ${W-X0} ${H}" xmlns="http://www.w3.org/2000/svg" font-family="Noto Sans TC, Microsoft JhengHei, sans-serif">
+  <defs><pattern id="fl${start}${big?'b':''}" width="34" height="34" patternUnits="userSpaceOnUse"><rect width="34" height="34" fill="#ece1c6"/><path d="M34 0H0V34" fill="none" stroke="#e0d2b0" stroke-width="1.5"/></pattern></defs>
+  <rect x="${X0+4}" y="4" width="${W-X0-8}" height="${H-8}" rx="10" fill="url(#fl${start}${big?'b':''})" stroke="#2b1d16" stroke-width="5"/>
+  <rect x="${X0+8}" y="8" width="${W-X0-70}" height="46" fill="#b3282b" opacity=".9"/>
+  <text x="${(X0+W-62)/2}" y="40" text-anchor="middle" font-size="24" font-weight="900" fill="#f6eedb" letter-spacing="24">走　道</text>
+  <rect x="${W-58}" y="58" width="48" height="${H-70}" rx="4" fill="#d9cba8" stroke="#bfae86" stroke-width="2"/>`;
+  if(!big){
+    [[208,278],[486,76],[562,210],[772,210],[982,W-1050]].forEach(([x,w])=>{ s+=`<rect x="${x}" y="${H-60}" width="${w}" height="50" rx="4" fill="#d9cba8" stroke="#bfae86" stroke-width="2"/>`; });
+    [90,212,336,452,580].forEach(y=>[48,164,282].forEach(x=>{ s+=`<rect x="${x-24}" y="${y-34}" width="48" height="68" rx="4" fill="#d9cba8" stroke="#bfae86" stroke-width="2"/>`; }));
+  }
+  VT.forEach((t0,ti)=>{
+    const t={k:t0.k, x:t0.x, y:tY(t0)};
+    VS.forEach((p,si)=>{
+      const n=start+ti*4+si, cx=t.x+p.dx, cy=t.y+p.dy;
+      s+=`<g transform="translate(${cx} ${cy})">
+        <rect x="-40" y="-26" width="80" height="52" rx="10" transform="rotate(${p.rot})" fill="#c9a95a" stroke="#8c7136" stroke-width="2.5"/>
+        <circle r="${big?25:22}" fill="#f6eedb" stroke="#8c7136" stroke-width="2"/>
+        <text y="${big?10:9}" text-anchor="middle" font-size="${big?28:(n>9?24:27)}" font-weight="900" fill="#2b1d16">${n}</text></g>`;
+      if(names[n]){
+        const ny = cy + (p.dy<0?-lab.off:lab.off);
+        s+=`<rect x="${cx-lab.w/2}" y="${ny-lab.h/2}" width="${lab.w}" height="${lab.h}" rx="9" fill="#fffdf7" stroke="#1f4a3e" stroke-width="3"/>
+            <text x="${cx}" y="${ny+lab.fs*0.36}" text-anchor="middle" font-size="${lab.fs}" font-weight="900" fill="#2b1d16">${esc(names[n])}</text>`;
+      }
+    });
+    s+=`<rect x="${t.x-80}" y="${t.y-50}" width="160" height="100" rx="8" fill="#1f4a3e" stroke="#c9a95a" stroke-width="4"/>
+      <path d="M${t.x} ${t.y-50}V${t.y+50}M${t.x-80} ${t.y}H${t.x+80}" stroke="#3e6b55" stroke-width="2" opacity=".8"/>
+      <rect x="${t.x-50}" y="${t.y-30}" width="100" height="60" rx="6" fill="#163a30" stroke="#c9a95a" stroke-width="1.5"/>
+      <text x="${t.x}" y="${t.y+17}" text-anchor="middle" font-family="Noto Serif TC, serif" font-size="46" font-weight="900" fill="#f6eedb">${t.k}</text>`;
+  });
+  return s+`</svg>`;
+}
+function r1SeatNames(){ const m={}; if(S.r1) S.r1.tables.forEach((tb,t)=>tb.forEach((pid,i)=>{ const si=seatInfo(t,i); if(si) m[si.no]=P(pid).name; })); return m; }
+
+/* ============================================================
+   計分邏輯
+   ============================================================ */
+function penOf(pid, round){ return S.pen.filter(x=>x.pid===pid && x.round===round).reduce((s,x)=>s+x.amt,0); }
+// 一桌的排名：回傳 {ranked:[{pid,pts,score}], complete, sumOk, sum, ties:[[pid..]]}
+function rankTable(pids, ptsArr, round, orderOverride){
+  const complete = ptsArr && ptsArr.length===4 && ptsArr.every(v=>v!==null && v!=='' && !isNaN(v));
+  if(!complete) return {complete:false, ranked:pids.map(pid=>({pid,pts:null,score:null})), ties:[]};
+  const sum = ptsArr.reduce((s,v)=>s+Number(v),0);
+  let rows = pids.map((pid,i)=>({pid, pts:Number(ptsArr[i]), score:Number(ptsArr[i])+penOf(pid,round)}));
+  rows.sort((a,b)=>b.score-a.score);
+  // 同分：照手動排序
+  if(orderOverride){ rows.sort((a,b)=> b.score-a.score || orderOverride.indexOf(a.pid)-orderOverride.indexOf(b.pid)); }
+  const ties=[]; let i=0;
+  while(i<rows.length){ let j=i; while(j+1<rows.length && rows[j+1].score===rows[i].score) j++; if(j>i) ties.push(rows.slice(i,j+1).map(r=>r.pid)); i=j+1; }
+  // 手動排過的同分組視為已解決（排序裡包含整組的人）
+  const resolved = g => !!orderOverride && g.every(pid=>orderOverride.includes(pid));
+  return {complete:true, ranked:rows, sum, sumOk: sum===BASE*4, ties, resolved};
+}
+function r1Result(t){ return rankTable(S.r1.tables[t], S.r1pts[t], 1, S.r1order[t]); }
+function r2Keys(){ return S.r2 ? Object.keys(S.r2.tables) : []; }
+function r2Result(k){ return rankTable(S.r2.tables[k], S.r2pts[k], 2, S.r2order[k]); }
+function r1Done(){ return S.r1 && S.r1.tables.every((_,t)=>r1Result(t).complete); }
+function r2Done(){ return S.r2 && r2Keys().every(k=>r2Result(k).complete); }
+function r1Points(pid){ if(!S.r1) return 0; const t=S.r1.tables.findIndex(tb=>tb.includes(pid)); if(t<0||!S.r1pts[t]) return 0; return Number(S.r1pts[t][S.r1.tables[t].indexOf(pid)]||0)+penOf(pid,1); }
+function r2Points(pid){ if(!S.r2) return 0; const k=r2Keys().find(k=>S.r2.tables[k].includes(pid)); if(!k||!S.r2pts[k]) return 0; return Number(S.r2pts[k][S.r2.tables[k].indexOf(pid)]||0)+penOf(pid,2); }
+function totalOf(pid){ return r1Points(pid)+r2Points(pid); }
+// 未解決的同分（影響晉級／名次的才算）
+function blockingTies(res, cut, includeResolved){ // cut: 前幾名有差別（第一輪 32 人＝3 個邊界都重要：1/2 決定分組，2/3 決定晉級）
+  return res.ties.filter(g=>{ if(!includeResolved && res.resolved(g)) return false; const idx=g.map(pid=>res.ranked.findIndex(r=>r.pid===pid)); return Math.min(...idx) < cut; });
+}
+
+// 第二輪分桌
+function buildR2(){
+  if(is32()){
+    const firstOf={}, secondOf={};
+    S.r1.tables.forEach((_,t)=>{ const r=r1Result(t).ranked; firstOf[t+1]=r[0].pid; secondOf[t+1]=r[1].pid; });
+    const tables={};
+    for(const k of Object.keys(R2MAP)){
+      const m=R2MAP[k];
+      // 抽風位順序：原 1–4 桌的人先抽，再來 5–8 桌；同一組照桌號
+      const members=[...m.first.map(t=>({pid:firstOf[t],from:t,pos:1})), ...m.second.map(t=>({pid:secondOf[t],from:t,pos:2}))];
+      members.sort((a,b)=> (a.from>4)-(b.from>4) || a.from-b.from);
+      tables[k]=members.map(x=>x.pid);
+      tables[k].meta = members; // 只在記憶體用
+    }
+    const meta={}; for(const k in tables){ meta[k]=tables[k].meta.map(x=>({from:x.from,pos:x.pos})); delete tables[k].meta; }
+    S.r2={tables, meta};
+  }else{
+    // 開放賽制：所有人再打一將，盡量不和第一輪同桌的人同桌
+    const ids=S.players.map(p=>p.id);
+    const firstTable={}; S.r1.tables.forEach((tb,t)=>tb.forEach(pid=>firstTable[pid]=t));
+    let best=null, bestCost=1e9;
+    for(let tries=0;tries<3000;tries++){
+      const tb=chunk(shuffle(ids),4);
+      let cost=0; tb.forEach(g=>{ const seen={}; g.forEach(pid=>{ const f=firstTable[pid]; if(seen[f]) cost++; seen[f]=1; }); });
+      if(cost<bestCost){best=tb;bestCost=cost;} if(cost===0) break;
+    }
+    const tables={}; best.forEach((g,i)=>tables[String(i+1)]=g);
+    S.r2={tables, repeats:bestCost};
+  }
+  S.r2pts={}; S.r2order={}; S.winds={}; S.finalOrder=null; S.r2stale=false;
+}
+
+// 最終排名
+function finalList(){
+  let pool;
+  if(is32()) pool = r2Keys().map(k=>r2Result(k)).filter(r=>r.complete).map(r=>r.ranked[0].pid);
+  else pool = S.players.map(p=>p.id);
+  let rows = pool.map(pid=>({pid, r1:r1Points(pid), r2:r2Points(pid), tot:totalOf(pid)}));
+  rows.sort((a,b)=> b.tot-a.tot || (S.finalOrder ? S.finalOrder.indexOf(a.pid)-S.finalOrder.indexOf(b.pid) : 0));
+  return rows;
+}
+function finalTies(rows, cut){
+  const t=[]; let i=0;
+  while(i<rows.length){ let j=i; while(j+1<rows.length && rows[j+1].tot===rows[i].tot) j++; if(j>i && i<cut) t.push(rows.slice(i,j+1).map(r=>r.pid)); i=j+1; }
+  return t;
+}
+
+/* ============================================================
+   管理頁畫面
+   ============================================================ */
+const TABS = [
+  ['players','1. 參賽名單'],
+  ['draw','2. 抽籤號碼'],
+  ['seat1','3. 第一輪分桌'],
+  ['score1','4. 第一輪成績'],
+  ['seat2','5. 第二輪分桌'],
+  ['score2','6. 第二輪成績'],
+  ['final','7. 總排名'],
+  ['pen','罰分'],
+  ['proj','投影控制'],
+];
+function renderAdmin(){
+  document.getElementById('modeLabel').textContent =
+    `${S.players.length} 人｜` + (S.players.length===0 ? '尚未匯入' : is32() ? '32 人晉級制' : '非 32 人：所有人打兩將');
+  document.getElementById('steps').innerHTML = TABS.map(([k,l])=>`<button class="${S.tab===k?'on':''}" onclick="go('${k}')">${l}</button>`).join('');
+  const fn = {players:pagePlayers, draw:pageDraw, seat1:pageSeat1, score1:pageScore1, seat2:pageSeat2, score2:pageScore2, final:pageFinal, pen:pagePen, proj:pageProj}[S.tab];
+  document.getElementById('page').innerHTML = fn();
+  if(S.tab==='draw') drawRefresh();
+}
+function go(k){ S.tab=k; save(); renderAdmin(); }
+
+/* ---- 1. 參賽名單 ---- */
+function pagePlayers(){
+  const locked = !!S.r1;
+  return `
+  <div class="card"><h2>匯入報名表</h2>
+    <p class="note">選 Google 表單匯出的 Excel，系統只抓「報名」欄寫「報名參加麻將錦標賽」的人，並自動去掉重複報名。</p>
+    <div class="row"><input type="file" accept=".xlsx,.xls,.csv" ${locked?'disabled':''} onchange="importXlsx(this)"> <span id="impMsg" class="note"></span></div>
+  </div>
+  <div class="card"><h2>手動新增（一行一個名字）</h2>
+    <textarea id="addNames" placeholder="例如：&#10;黃柏學" ${locked?'disabled':''}></textarea>
+    <div class="row" style="margin-top:8px"><button class="btn" ${locked?'disabled':''} onclick="addNames()">加入名單</button>
+    <button class="btn sec" ${locked?'disabled':''} onclick="if(confirm('把名單換成預設的 32 人？'))loadPreset()">載入預設 32 人</button>
+    <button class="btn sec warn" style="color:var(--red);border-color:var(--red)" ${locked?'disabled':''} onclick="if(confirm('清空所有選手？'))clearPlayers()">清空名單</button></div>
+    ${locked?'<p class="note">第一輪已分桌，名單已鎖定。要改名單請到「第一輪分桌」按「重新分桌」。</p>':''}
+  </div>
+  <div class="card"><h2>目前名單（${S.players.length} 人）</h2>
+    ${S.players.length && S.players.length%4 ? `<p class="err">人數 ${S.players.length} 不是 4 的倍數，還差 ${4-S.players.length%4} 人才能剛好分桌。</p>`:''}
+    <table class="list"><tr><th>#</th><th>姓名</th><th>系級</th><th></th></tr>
+    ${S.players.map((p,i)=>`<tr><td>${i+1}</td><td>${esc(p.name)}</td><td class="note">${esc(p.dept||'')}</td><td>${locked?'':`<button class="mini" onclick="delPlayer('${p.id}')">移除</button>`}</td></tr>`).join('')}
+    </table>
+  </div>`;
+}
+let uid = () => 'p'+Math.random().toString(36).slice(2,9);
+function importXlsx(inp){
+  const f=inp.files[0]; if(!f) return;
+  const msg=document.getElementById('impMsg');
+  if(typeof XLSX==='undefined'){ msg.textContent='Excel 讀取元件沒有載入（可能沒網路），請改用手動新增。'; return; }
+  const r=new FileReader();
+  r.onload=e=>{
+    try{
+      const wb=XLSX.read(e.target.result,{type:'array'});
+      const rows=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1,defval:''});
+      const h=rows[0].map(String);
+      const iName=h.findIndex(x=>x.includes('姓名')), iReg=h.findIndex(x=>x.trim()==='報名'||x.includes('報名'));
+      const iDept=h.findIndex(x=>x.includes('系級')), iId=h.findIndex(x=>x.includes('學號'));
+      if(iName<0){ msg.textContent='找不到「姓名」欄。'; return; }
+      let added=0, skipped=0, dup=0; const seen=new Set(S.players.map(p=>p.name));
+      rows.slice(1).forEach(row=>{
+        const name=String(row[iName]||'').trim(); if(!name) return;
+        const reg=iReg>=0?String(row[iReg]):'報名參加麻將錦標賽';
+        if(!reg.includes('報名參加麻將錦標賽')){ skipped++; return; }
+        if(seen.has(name)){ dup++; return; }
+        seen.add(name); S.players.push({id:uid(), name, dept:iDept>=0?String(row[iDept]):''}); added++;
+      });
+      save(); renderAdmin();
+      document.getElementById('impMsg').textContent=`加入 ${added} 人，略過只吃披薩 ${skipped} 人、重複 ${dup} 筆。`;
+    }catch(err){ msg.textContent='讀取失敗：'+err.message; }
+  };
+  r.readAsArrayBuffer(f);
+}
+function addNames(){
+  const seen=new Set(S.players.map(p=>p.name));
+  document.getElementById('addNames').value.split(/\n/).map(s=>s.trim()).filter(Boolean).forEach(n=>{ if(!seen.has(n)){ seen.add(n); S.players.push({id:uid(),name:n,dept:''}); } });
+  save(); renderAdmin();
+}
+function delPlayer(id){ S.players=S.players.filter(p=>p.id!==id); save(); renderAdmin(); }
+function clearPlayers(){ S.players=[]; save(); renderAdmin(); }
+function loadPreset(){ S.players=presetPlayers(); save(); renderAdmin(); }
+
+/* ---- 2. 抽籤號碼（號碼＝第一輪座位號） ---- */
+function seatOfNo(n){ const t=Math.floor((n-1)/4), i=(n-1)%4, s=seatInfo(t,i); return s?`${s.room} ${s.tk} 桌`:`第 ${t+1} 桌`; }
+function drawCheck(){
+  const n=S.players.length, cnt={}, bad=new Set(), dup=new Set();
+  S.players.forEach(p=>{ const v=S.drawNo[p.id]; if(v==null) return; if(!(v>=1&&v<=n)) bad.add(p.id); else (cnt[v]=cnt[v]||[]).push(p.id); });
+  Object.values(cnt).forEach(a=>{ if(a.length>1) a.forEach(id=>dup.add(id)); });
+  const filled=S.players.filter(p=>S.drawNo[p.id]!=null).length;
+  const missingNos=[]; for(let k=1;k<=n;k++) if(!cnt[k]) missingNos.push(k);
+  return {n, filled, bad, dup, missingNos, ok: n>=4 && n%4===0 && filled===n && !bad.size && !dup.size};
+}
+function pageDraw(){
+  const c=drawCheck(), half=Math.ceil(S.players.length/2);
+  const tbl=list=>`<table class="list draw"><tr><th>#</th><th>姓名</th><th>抽到號碼</th><th>座位</th></tr>${list.map(({p,i})=>{
+    const v=S.drawNo[p.id];
+    return `<tr id="dr-${p.id}"><td>${i+1}</td><td>${esc(p.name)}</td>
+      <td><input class="drawin" type="number" min="1" max="${c.n}" value="${v??''}" data-pid="${p.id}" oninput="setDraw(this)" onkeydown="drawKey(event,this)"></td>
+      <td class="note dseat"></td></tr>`;}).join('')}</table>`;
+  const rows=S.players.map((p,i)=>({p,i}));
+  return `<div class="card"><h2>輸入抽籤號碼</h2>
+    <p class="note">每位參賽者抽到的號碼就是第一輪的座位號：1–16 號在 E501（A 桌 1–4、B 桌 5–8、C 桌 9–12、D 桌 13–16），17–32 號在 E502。輸入後按 Enter 跳到下一位。</p>
+    <div id="drawStat"></div>
+    <div class="row" style="margin-top:10px">
+      <button class="btn" id="drawGo" onclick="applyDraw()">依號碼入座</button>
+      <button class="btn sec" onclick="if(confirm('清空所有已輸入的號碼？')){S.drawNo={};save();renderAdmin();}">清空號碼</button>
+    </div>
+  </div>
+  <div class="card"><div class="drawcols">${tbl(rows.slice(0,half))}${tbl(rows.slice(half))}</div></div>
+  <div class="card"><h2>場地圖預覽（依目前輸入的號碼）</h2><div class="vprev" id="drawMap"></div></div>`;
+}
+function setDraw(el){
+  const v=el.value.trim()===''?null:Number(el.value);
+  if(v==null) delete S.drawNo[el.dataset.pid]; else S.drawNo[el.dataset.pid]=v;
+  try{ localStorage.setItem(KEY, JSON.stringify(S)); }catch(e){}
+  drawRefresh();
+}
+function drawKey(e,el){
+  if(e.key!=='Enter') return; e.preventDefault();
+  const all=[...document.querySelectorAll('.drawin')].sort((a,b)=>Number(a.closest('tr').cells[0].textContent)-Number(b.closest('tr').cells[0].textContent));
+  const nx=all[all.indexOf(el)+1]; if(nx){ nx.focus(); nx.select(); }
+}
+function drawRefresh(){
+  const c=drawCheck();
+  S.players.forEach(p=>{
+    const tr=document.getElementById('dr-'+p.id); if(!tr) return;
+    const v=S.drawNo[p.id];
+    tr.classList.toggle('bad', c.bad.has(p.id)||c.dup.has(p.id));
+    tr.querySelector('.dseat').textContent = c.bad.has(p.id)?`號碼要在 1–${c.n}`:c.dup.has(p.id)?'號碼重複':v!=null?seatOfNo(v):'';
+  });
+  let msg=`已輸入 ${c.filled} / ${c.n} 人`;
+  if(c.dup.size) msg+=`｜<b class="err">重複：${[...c.dup].map(id=>P(id).name+' '+S.drawNo[id]).join('、')}</b>`;
+  if(c.bad.size) msg+=`｜<b class="err">超出範圍 ${c.bad.size} 人</b>`;
+  if(c.filled<c.n && c.missingNos.length<=12) msg+=`｜還沒人抽到：${c.missingNos.join('、')}`;
+  if(c.ok) msg+='｜<b style="color:var(--g)">全部正確，可以入座</b>';
+  if(S.r1) msg+='<br><span class="note">第一輪已經分好桌；按「依號碼入座」會用這些號碼重新分桌。</span>';
+  document.getElementById('drawStat').innerHTML=msg;
+  document.getElementById('drawGo').disabled=!c.ok;
+  const names={}; S.players.forEach(p=>{ const v=S.drawNo[p.id]; if(v>=1&&v<=32&&!c.dup.has(p.id)) names[v]=p.name; });
+  document.getElementById('drawMap').innerHTML=ROOMS.map(r=>`<div><h3>${r.room}</h3>${venueSVG(r.start,names)}</div>`).join('');
+}
+function applyDraw(){
+  const c=drawCheck(); if(!c.ok) return;
+  if(S.r1 && (Object.keys(S.r1pts).length||S.r2) && !confirm('重新分桌會清除第一輪、第二輪所有成績，確定？')) return;
+  const tables=Array.from({length:c.n/4},()=>[]);
+  S.players.forEach(p=>{ const v=S.drawNo[p.id]; tables[Math.floor((v-1)/4)][(v-1)%4]=p.id; });
+  S.r1={tables};
+  S.r1pts={}; S.r1order={}; S.r2=null; S.r2pts={}; S.r2order={}; S.winds={}; S.finalOrder=null;
+  S.view='seat1'; S.tab='seat1'; save(); renderAdmin();
+}
+
+/* ---- 3. 第一輪分桌 ---- */
+function pageSeat1(){
+  const n=S.players.length, ok=n>=4 && n%4===0;
+  let h=`<div class="card"><h2>第一輪：抽號碼牌入座</h2>
+    <p class="note">${is32()?'32 人分 8 桌，每桌取前 2 名晉級。':'所有人打兩將，依兩將累計排名。'}第一輪不抽風位，擲骰 4n+1 決定莊家（投影頁右下角有擲骰按鈕）。</p>
+    <div class="row">
+      <button class="btn" onclick="go('draw')">輸入抽籤號碼</button>
+      <button class="btn sec" ${ok?'':'disabled'} onclick="seat1()">${S.r1?'電腦隨機重新分桌':'電腦隨機分桌'}</button>
+      ${S.r1?'<button class="btn sec" onclick="showOnProj(\'seat1\')">投影座位表</button><button class="btn sec" onclick="showOnProj(\'venue\')">投影場地圖（含名字）</button>':''}
+    </div>
+    <p class="note">座位號就是號碼牌：第 1–4 桌在 E501（A–D 桌，1–16 號），第 5–8 桌在 E502（A–D 桌，17–32 號）。</p>
+    ${ok?'':`<p class="err">人數要是 4 的倍數才能分桌（目前 ${n} 人）。</p>`}
+    ${S.r1 && Object.keys(S.r1pts).length?'<p class="err">注意：已經有輸入成績，重新分桌會清掉所有成績。</p>':''}
+  </div>`;
+  if(S.r1){
+    h+=`<div class="grid">`+S.r1.tables.map((tb,t)=>`<div class="tcard"><h3>${tableTitle(t)}</h3>
+      ${tb.map((pid,i)=>`<div class="pl" style="grid-template-columns:60px 1fr"><span class="note">${seatText(t,i)}</span><span class="nm">${esc(P(pid).name)}</span></div>`).join('')}</div>`).join('')+`</div>`;
+  }
+  const names=r1SeatNames();
+  h+=`<div class="card" style="margin-top:18px"><h2>場地圖</h2><div class="vprev">${ROOMS.map(r=>`<div><h3>${r.room}</h3>${venueSVG(r.start,names)}</div>`).join('')}</div></div>`;
+  return h;
+}
+function seat1(){
+  if(S.r1 && (Object.keys(S.r1pts).length||S.r2) && !confirm('重新分桌會清除第一輪、第二輪所有成績，確定？')) return;
+  S.r1={tables:chunk(shuffle(S.players.map(p=>p.id)),4)};
+  S.r1pts={}; S.r1order={}; S.r2=null; S.r2pts={}; S.r2order={}; S.winds={}; S.finalOrder=null;
+  S.view='seat1'; save(); renderAdmin();
+}
+
+/* ---- 3/5. 成績輸入 ---- */
+function scoreCard(title, key, pids, ptsArr, res, round, advN){
+  const pts = ptsArr||[];
+  const rankOf = pid => res.complete ? res.ranked.findIndex(r=>r.pid===pid)+1 : '';
+  let html=`<div class="tcard"><h3>${title} ${res.complete?(res.sumOk?'<span class="tag">已完成</span>':'<span class="tag red">總和不是 40,000</span>'):'<span class="tag" style="background:#eee">待輸入</span>'}</h3>`;
+  pids.forEach((pid,i)=>{
+    const rk=rankOf(pid), adv = res.complete && rk<=advN;
+    const pen=penOf(pid,round);
+    html+=`<div class="pl ${adv?'adv':''}"><span class="rk">${rk||''}</span><span class="nm">${esc(P(pid).name)}${pen?` <span class="tag red">${pen}</span>`:''}</span>
+      <input type="number" step="100" value="${pts[i]??''}" placeholder="點數" onchange="setPts(${round},'${key}',${i},this.value)"><span>${adv?'✓':''}</span></div>`;
+  });
+  if(res.complete){
+    html+=`<div class="sum ${res.sumOk?'ok':'err'}">四人合計 ${res.sum.toLocaleString()}${res.sumOk?'':`（差 ${(BASE*4-res.sum).toLocaleString()}，請再核對）`}</div>`;
+    const bt=advN?blockingTies(res, advN===1?1:3, true):[];
+    bt.forEach(g=>{
+      html+=`<div class="tiebox">同分 ${res.ranked.find(r=>r.pid===g[0]).score.toLocaleString()}：${res.resolved(g)?'已排好順序（可再調整）':'請排出順序'} `+
+        g.map(pid=>`<button class="mini" onclick="bump(${round},'${key}','${pid}')">${esc(P(pid).name)} ↑</button>`).join(' ')+`</div>`;
+    });
+  }
+  return html+`</div>`;
+}
+function setPts(round,key,i,v){
+  const store = round===1?S.r1pts:S.r2pts;
+  const arr = store[key] ? store[key].slice() : [null,null,null,null];
+  arr[i] = v===''?null:Number(v);
+  store[key]=arr;
+  delete (round===1?S.r1order:S.r2order)[key]; // 分數改了，同分排序要重排
+  if(round===1 && S.r2) S.r2stale = true; // 第一輪改了，第二輪名單可能要重分
+  S.finalOrder=null; save(); renderAdmin();
+}
+function bump(round,key,pid){
+  const res = round===1?r1Result(Number(key)):r2Result(key);
+  const order = res.ranked.map(r=>r.pid);
+  const i=order.indexOf(pid); if(i>0 && res.ranked[i-1].score===res.ranked[i].score){ [order[i-1],order[i]]=[order[i],order[i-1]]; }
+  (round===1?S.r1order:S.r2order)[key]=order; save(); renderAdmin();
+}
+function pageScore1(){
+  if(!S.r1) return `<div class="card"><p class="note">請先到「第一輪分桌」抽籤。</p></div>`;
+  const adv = is32()?2:0;
+  let h=`<div class="card"><h2>第一輪成績</h2><p class="note">每桌打完一將，輸入四人最後點數（起始各 10,000，合計應為 40,000）。${is32()?'前 2 名（✓）晉級第二輪。':''}罰分請到「罰分」頁另外登記。</p>
+    <div class="row"><button class="btn sec" onclick="showOnProj('res1')">投影第一輪成績</button></div></div><div class="grid">`;
+  S.r1.tables.forEach((tb,t)=>{ h+=scoreCard(`第 ${t+1} 桌`, t, tb, S.r1pts[t], r1Result(t), 1, adv); });
+  return h+`</div>`;
+}
+function pageScore2(){
+  if(!S.r2) return `<div class="card"><p class="note">請先到「第二輪分桌」產生分桌。</p></div>`;
+  let h=`<div class="card"><h2>第二輪成績</h2><p class="note">${is32()?'每桌第 1 名（✓）進四強，四強再依「第一輪＋第二輪」累計點數排名。':'所有人依兩將累計點數排名。'}</p>
+    <div class="row"><button class="btn sec" onclick="showOnProj('res2')">投影第二輪成績</button></div></div><div class="grid">`;
+  r2Keys().forEach(k=>{ h+=scoreCard(is32()?`${k} 桌`:`第 ${k} 桌`, k, S.r2.tables[k], S.r2pts[k], r2Result(k), 2, is32()?1:0); });
+  return h+`</div>`;
+}
+
+/* ---- 4. 第二輪分桌 ---- */
+function pageSeat2(){
+  if(!S.r1) return `<div class="card"><p class="note">請先完成第一輪。</p></div>`;
+  const done=r1Done();
+  const okSums = S.r1.tables.every((_,t)=>{const r=r1Result(t); return r.complete && r.sumOk;});
+  const tiesLeft = is32() && S.r1.tables.some((_,t)=>{const r=r1Result(t); return r.complete && blockingTies(r,3).length;});
+  let h=`<div class="card"><h2>第二輪分桌</h2>`;
+  if(is32()) h+=`<p class="note">照固定對照表分 A–D 桌：每桌 2 位第一名、2 位第二名，第一輪同桌的人不會再同桌。要抽風位，原 1–4 桌的人先抽，順時鐘抽。</p>
+    <table class="list" style="max-width:520px"><tr><th>第二輪</th><th>第一輪第 1 名</th><th>第一輪第 2 名</th></tr>
+    ${Object.entries(R2MAP).map(([k,m])=>`<tr><td>${k} 桌</td><td>${m.first.join('、')} 桌</td><td>${m.second.join('、')} 桌</td></tr>`).join('')}</table>`;
+  else h+=`<p class="note">所有人重新分桌再打一將，系統會盡量讓第一輪同桌的人分開。</p>`;
+  h+=`<div class="row" style="margin-top:10px"><button class="btn" ${done&&!tiesLeft?'':'disabled'} onclick="seat2()">${S.r2?'重新產生第二輪分桌':'產生第二輪分桌'}</button>
+    ${S.r2?'<button class="btn sec" onclick="showOnProj(\'seat2\')">投影這個畫面</button>':''}</div>
+    ${!done?'<p class="err">第一輪還有桌次沒輸入完成績。</p>':''}
+    ${done&&!okSums?'<p class="err">有桌次四人合計不是 40,000，建議先核對（仍可產生分桌）。</p>':''}
+    ${tiesLeft?'<p class="err">第一輪有同分還沒排順序，請到「第一輪成績」處理。</p>':''}
+    ${S.r2 && S.r2stale?'<p class="err">第二輪分桌後，第一輪成績有被修改。如果晉級名單因此改變，請按「重新產生第二輪分桌」。</p>':''}
+    ${S.r2 && S.r2.repeats?`<p class="note">有 ${S.r2.repeats} 組人第一輪同桌、這輪又同桌（人數限制無法完全避開）。</p>`:''}
+  </div>`;
+  if(S.r2){
+    h+=`<div class="grid">`+r2Keys().map(k=>{
+      const meta=S.r2.meta&&S.r2.meta[k];
+      return `<div class="tcard"><h3>${is32()?k+' 桌':'第 '+k+' 桌'}${is32()?'<span class="note" style="font-weight:400">抽風位順序</span>':''}</h3>`+
+      S.r2.tables[k].map((pid,i)=>`<div class="pl" style="grid-template-columns:24px 1fr 72px"><span class="rk">${is32()?i+1:''}</span>
+        <span class="nm">${esc(P(pid).name)}${meta?`<br><span class="note" style="font-size:12px">第一輪 第${meta[i].from}桌第${meta[i].pos}名</span>`:''}</span>
+        <select onchange="setWind('${k}','${pid}',this.value)"><option value="">風位</option>${WINDS.map(w=>`<option ${S.winds[k]&&S.winds[k][pid]===w?'selected':''}>${w}</option>`).join('')}</select></div>`).join('')+`</div>`;
+    }).join('')+`</div>`;
+  }
+  return h;
+}
+function seat2(){
+  if(S.r2 && Object.keys(S.r2pts).length && !confirm('重新分桌會清除第二輪成績，確定？')) return;
+  buildR2(); S.view='seat2'; save(); renderAdmin();
+}
+function setWind(k,pid,w){ S.winds[k]=S.winds[k]||{}; if(w) S.winds[k][pid]=w; else delete S.winds[k][pid]; save(); }
+
+/* ---- 6. 總排名 ---- */
+const PLACES=['冠軍','亞軍','季軍','殿軍'];
+// 所有人的完整排名：32 人制 = 四強（依累計）→ 其他第二輪選手（依累計）→ 第一輪止步（依第一場點數）
+function rowOf(pid){ return {pid, r1:r1Points(pid), r2:r2Points(pid), tot:totalOf(pid)}; }
+function r1Where(pid){ if(!S.r1) return ''; const t=S.r1.tables.findIndex(tb=>tb.includes(pid)); if(t<0) return ''; const si=seatInfo(t,0); return si?`${si.room} ${si.tk}`:`第 ${t+1} 桌`; }
+function r2Where(pid){ if(!S.r2) return ''; const k=r2Keys().find(k=>S.r2.tables[k].includes(pid)); return k?(is32()?`${k} 桌`:`第 ${k} 桌`):''; }
+function playedR2(pid){ return !!S.r2 && r2Keys().some(k=>S.r2.tables[k].includes(pid)); }
+function fullRanking(){
+  if(!S.r1) return [];
+  if(!is32()) return finalList().map(r=>({...r, stage:''}));
+  const top = S.r2 ? finalList() : [];
+  const inTop = new Set(top.map(r=>r.pid));
+  const g2 = S.players.map(p=>p.id).filter(pid=>!inTop.has(pid) && playedR2(pid)).map(rowOf).sort((a,b)=>b.tot-a.tot);
+  const g3 = S.players.map(p=>p.id).filter(pid=>!inTop.has(pid) && !playedR2(pid)).map(rowOf).sort((a,b)=>b.r1-a.r1);
+  return [...top.map(r=>({...r,stage:'四強'})), ...g2.map(r=>({...r,stage:'第二輪'})), ...g3.map(r=>({...r,stage:'第一輪止步'}))];
+}
+const fmt = n => Number(n).toLocaleString();
+function placeLabel(i, r){ return (i<4 && (r.stage==='四強' || !is32())) ? PLACES[i] : String(i+1); }
+function pageFinal(){
+  if(!S.r1) return `<div class="card"><p class="note">第一輪還沒開始。</p></div>`;
+  const rows=fullRanking(); const done=S.r2 && r2Done();
+  const ties=S.r2?finalTies(finalList(), 4):[];
+  let h=`<div class="card"><h2>總排名（第一場＋第二場累計）</h2>
+    <p class="note">${is32()?'四強依兩場累計排名；其他第二輪選手依累計排名；第一輪止步的依第一場點數排名。':'所有人依兩場累計點數排名。'}點數已含罰分。</p>
+    ${S.r2?(done?'':'<p class="err">第二場還有桌次沒輸入完，排名會變動。</p>'):'<p class="err">第二場還沒開始，目前只有第一場成績。</p>'}
+    ${is32() && S.r2 && r2Keys().some(k=>{const r=r2Result(k); return r.complete && blockingTies(r,1).length;})?'<p class="err">第二場有桌次第 1 名同分還沒排順序，四強名單未定，請到「第二輪成績」處理。</p>':''}
+    <div class="row"><button class="btn" onclick="showOnProj('final')">投影前四名</button><button class="btn sec" onclick="showOnProj('allres')">投影所有人成績</button></div></div>
+    <div class="card"><table class="list rank"><tr><th>名次</th><th>姓名</th><th style="text-align:right">第一場</th><th style="text-align:right">第二場</th><th style="text-align:right">累計</th>${is32()?'<th>晉級</th>':''}</tr>
+    ${rows.map((r,i)=>{ const pl=placeLabel(i,r), two=playedR2(r.pid);
+      return `<tr class="${PLACES.includes(pl)?'top':''}"><td>${PLACES.includes(pl)?`<b style="color:var(--red)">${pl}</b>`:pl}</td><td><b>${esc(P(r.pid).name)}</b></td>
+      <td style="text-align:right">${fmt(r.r1)}</td>
+      <td style="text-align:right">${two?fmt(r.r2):'—'}</td>
+      <td style="text-align:right"><b>${fmt(r.tot)}</b></td>${is32()?`<td class="note">${r.stage}</td>`:''}</tr>`; }).join('')}
+    </table>`;
+  ties.forEach(g=>{ h+=`<div class="tiebox">累計同分：請排出順序 `+g.map(pid=>`<button class="mini" onclick="bumpFinal('${pid}')">${esc(P(pid).name)} ↑</button>`).join(' ')+`</div>`; });
+  return h+`</div>`;
+}
+function bumpFinal(pid){
+  const rows=finalList(); const order=rows.map(r=>r.pid); const i=order.indexOf(pid);
+  if(i>0 && rows[i-1].tot===rows[i].tot) [order[i-1],order[i]]=[order[i],order[i-1]];
+  S.finalOrder=order; save(); renderAdmin();
+}
+
+/* ---- 罰分 ---- */
+function pagePen(){
+  return `<div class="card"><h2>登記罰分</h2>
+    <p class="note">例：擅自離席扣 1,000、第二次扣 2,000；詐胡包賠等。罰分會加在該輪點數上，影響名次與累計。</p>
+    <div class="row">
+      <select id="penP">${S.players.map(p=>`<option value="${p.id}">${esc(p.name)}</option>`).join('')}</select>
+      <select id="penR"><option value="1">第一輪</option><option value="2">第二輪</option></select>
+      <input type="number" id="penA" value="-1000" step="100" style="width:110px">
+      <input type="text" id="penWhy" placeholder="原因" value="擅自離席">
+      <button class="btn" onclick="addPen()">登記</button>
+    </div></div>
+    <div class="card"><table class="list"><tr><th>選手</th><th>輪次</th><th>分數</th><th>原因</th><th></th></tr>
+    ${S.pen.map((x,i)=>`<tr><td>${esc(P(x.pid).name)}</td><td>第${x.round}輪</td><td>${x.amt}</td><td>${esc(x.reason)}</td><td><button class="mini" onclick="delPen(${i})">刪除</button></td></tr>`).join('')||'<tr><td colspan="5" class="note">目前沒有罰分</td></tr>'}
+    </table></div>`;
+}
+function addPen(){
+  const amt=Number(document.getElementById('penA').value); if(!amt) return;
+  S.pen.push({pid:document.getElementById('penP').value, round:Number(document.getElementById('penR').value), amt, reason:document.getElementById('penWhy').value||''});
+  save(); renderAdmin();
+}
+function delPen(i){ S.pen.splice(i,1); save(); renderAdmin(); }
+
+/* ---- 投影控制 ---- */
+const VIEWS=[['list','參賽名單'],['venue','場地圖'],['seat1','第一輪座位'],['res1','第一輪成績'],['seat2','第二輪分桌與抽風位順序'],['res2','第二輪成績'],['final','前四名'],['allres','所有人成績']];
+function pageProj(){
+  return `<div class="card"><h2>投影頁目前顯示</h2>
+    <p class="note">按「開投影頁」開一個新視窗，拖到投影機螢幕後按 F11 全螢幕。這裡切換畫面，投影頁會馬上跟著變。</p>
+    <div class="row">${VIEWS.map(([k,l])=>`<button class="btn ${S.view===k?'':'sec'}" onclick="showOnProj('${k}')">${l}</button>`).join('')}</div></div>`;
+}
+function showOnProj(v){ S.view=v; save(); renderAdmin(); }
+function openDisplay(){ window.open(location.pathname+'?display','mjdisplay','width=1280,height=720'); }
+
+/* ---- 匯出入 ---- */
+function download(name, text, type){ const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([text],{type})); a.download=name; a.click(); setTimeout(()=>URL.revokeObjectURL(a.href),1000); }
+function stamp(){ const d=new Date(); const z=n=>String(n).padStart(2,'0'); return `${d.getFullYear()}${z(d.getMonth()+1)}${z(d.getDate())}-${z(d.getHours())}${z(d.getMinutes())}`; }
+function exportJSON(){ download(`麻將錦標賽備份-${stamp()}.json`, JSON.stringify(S,null,1), 'application/json'); }
+function importJSON(inp){
+  const f=inp.files[0]; if(!f) return;
+  const r=new FileReader(); r.onload=e=>{ try{ const v=JSON.parse(e.target.result); if(!v.players) throw new Error('格式不對'); if(!confirm('用備份檔覆蓋目前所有資料？')) return; S=Object.assign(blank(),v); save(); renderAdmin(); }catch(err){ alert('讀取失敗：'+err.message); } };
+  r.readAsText(f);
+}
+function exportCSV(){
+  const lines=[['名次','姓名','第一場','第二場','累計','晉級']];
+  const rows=fullRanking();
+  rows.forEach((r,i)=>lines.push([placeLabel(i,r), P(r.pid).name, r.r1, playedR2(r.pid)?r.r2:'', r.tot, r.stage]));
+  if(!rows.length) S.players.forEach(p=>lines.push(['',p.name,'','','','']));
+  download(`麻將錦標賽成績-${stamp()}.csv`, '﻿'+lines.map(l=>l.join(',')).join('\n'), 'text/csv');
+}
+
+/* ============================================================
+   投影頁
+   ============================================================ */
+function renderDisplay(){
+  const v=S.view, el=document.getElementById('dview');
+  document.getElementById('dicebtn').style.display = ['list','venue','seat1','seat2'].includes(v) ? '' : 'none';
+  const head=(t,sub)=>`<div class="dhead"><h1>${t}</h1><span class="sub">${sub||''}</span></div>`;
+  const cols=n=>`grid-template-columns:repeat(${n},1fr)`;
+  if(v==='list'){
+    el.innerHTML=head('麻將錦標賽 參賽名單',`共 ${S.players.length} 位`)+`<div class="namewall">${S.players.map(p=>`<div>${esc(p.name)}</div>`).join('')}</div>`;
+  }else if(v==='seat1'){
+    if(!S.r1){ el.innerHTML=head('第一輪座位')+'<div class="big">尚未分桌</div>'; return; }
+    el.innerHTML=head('第一輪 座位表','抽號碼牌入座・擲骰 4n+1 定莊')+`<div class="dgrid" style="${cols(4)}">`+
+      S.r1.tables.map((tb,t)=>`<div class="dt"><h2>${tableTitle(t)}</h2>${tb.map((pid,i)=>`<div class="dp"><span>${esc(P(pid).name)}</span><span class="s">${seatText(t,i)}</span></div>`).join('')}</div>`).join('')+`</div>`;
+  }else if(v==='venue'){
+    const names=r1SeatNames();
+    el.innerHTML=head('場地圖', S.r1?'第一輪座位・依號碼牌入座':'E501 座位 1–16・E502 座位 17–32')+`<div class="vrooms">`+
+      ROOMS.map(r=>`<div class="vroom"><h2>${r.room}<small>座位 ${r.start}–${r.start+15}，每桌從左上順時針</small></h2>${venueSVG(r.start,names,true)}</div>`).join('')+`</div>`;
+  }else if(v==='res1'){
+    if(!S.r1){ el.innerHTML=head('第一輪成績')+'<div class="big">尚未開始</div>'; return; }
+    el.innerHTML=head('第一輪 成績', is32()?'紅字＝晉級第二輪':'')+`<div class="dgrid" style="${cols(4)}">`+
+      S.r1.tables.map((tb,t)=>resCard(`第 ${t+1} 桌`, tb, r1Result(t), is32()?2:0)).join('')+`</div>`;
+  }else if(v==='seat2'){
+    if(!S.r2){ el.innerHTML=head('第二輪分桌')+'<div class="big">第一輪進行中</div>'; return; }
+    el.innerHTML=head('第二輪 分桌', is32()?'依序抽風位：原 1–4 桌的人先抽，順時鐘抽':'')+`<div class="dgrid" style="${cols(is32()?2:4)}">`+
+      r2Keys().map(k=>{
+        const meta=S.r2.meta&&S.r2.meta[k], w=S.winds[k]||{};
+        const list = S.r2.tables[k].slice();
+        if(Object.keys(w).length===4) list.sort((a,b)=>WINDS.indexOf(w[a])-WINDS.indexOf(w[b]));
+        return `<div class="dt"><h2>${is32()?k+' 桌':'第 '+k+' 桌'}</h2>${list.map((pid)=>{const i=S.r2.tables[k].indexOf(pid);return `<div class="dp"><span>${w[pid]?`<span class="wind">${w[pid]}</span>`:(is32()?`<span class="wind" style="background:var(--gold)">${i+1}</span>`:'')}${esc(P(pid).name)}</span><span class="s">${meta?`第${meta[i].from}桌第${meta[i].pos}名`:''}</span></div>`;}).join('')}</div>`;
+      }).join('')+`</div>`;
+  }else if(v==='res2'){
+    if(!S.r2){ el.innerHTML=head('第二輪成績')+'<div class="big">尚未開始</div>'; return; }
+    el.innerHTML=head('第二輪 成績', is32()?'紅字＝進入四強':'')+`<div class="dgrid" style="${cols(is32()?2:4)}">`+
+      r2Keys().map(k=>resCard(is32()?k+' 桌':'第 '+k+' 桌', S.r2.tables[k], r2Result(k), is32()?1:0)).join('')+`</div>`;
+  }else if(v==='allres'){
+    const rows=fullRanking();
+    if(!rows.length){ el.innerHTML=head('所有人成績')+'<div class="big">尚未開始</div>'; return; }
+    const half=Math.ceil(rows.length/2);
+    const tbl=(part,off)=>`<table class="alltbl"><tr><th>名次</th><th>姓名</th><th>第一場</th><th>第二場</th><th>累計</th></tr>`+
+      part.map((r,j)=>{const i=off+j, pl=placeLabel(i,r); return `<tr class="${PLACES.includes(pl)?'top':''}"><td>${pl}</td><td class="nm">${esc(P(r.pid).name)}</td><td>${fmt(r.r1)}</td><td>${playedR2(r.pid)?fmt(r.r2):'—'}</td><td class="tt">${fmt(r.tot)}</td></tr>`;}).join('')+`</table>`;
+    el.innerHTML=head('所有人成績','第一場＋第二場 累計點數').replace('class="dhead"','class="dhead" style="margin-bottom:1.5vh"')+`<div class="allwrap">${tbl(rows.slice(0,half),0)}${tbl(rows.slice(half),half)}</div>`;
+  }else if(v==='final'){
+    if(!S.r2){ el.innerHTML=head('總排名')+'<div class="big">尚未開始</div>'; return; }
+    const rows=finalList().slice(0,4);
+    el.innerHTML=head('總排名','第一輪＋第二輪 累計點數')+`<div class="final">`+
+      rows.map((r,i)=>`<div class="frow"><span class="place">${PLACES[i]}</span><span>${esc(P(r.pid).name)}<span class="det">第一輪 ${r.r1.toLocaleString()}　＋　第二輪 ${r.r2.toLocaleString()}</span></span><span class="tot">${r.tot.toLocaleString()}</span></div>`).join('')+`</div>`;
+  }
+}
+function resCard(title, pids, res, advN){
+  if(!res.complete) return `<div class="dt"><h2>${title}<span class="s" style="font-size:1.3vw;color:var(--muted)">進行中</span></h2>${pids.map(pid=>`<div class="dp"><span>${esc(P(pid).name)}</span><span class="pts s">—</span></div>`).join('')}</div>`;
+  return `<div class="dt"><h2>${title}</h2>${res.ranked.map((r,i)=>`<div class="dp ${i<advN?'adv':''}"><span>${i+1}. ${esc(P(r.pid).name)}</span><span class="pts">${r.score.toLocaleString()}</span></div>`).join('')}</div>`;
+}
+
+/* ---- 擲骰 ---- */
+function openDice(){ document.getElementById('dice').classList.remove('hidden'); }
+function closeDice(){ document.getElementById('dice').classList.add('hidden'); }
+function rollDice(){
+  const dz=[...document.querySelectorAll('#dice .die')]; let n=0;
+  const iv=setInterval(()=>{ dz.forEach(d=>d.textContent=1+Math.floor(Math.random()*6)); if(++n>12){ clearInterval(iv); finish(); } },60);
+  function finish(){
+    const v=dz.map(()=>1+Math.floor(Math.random()*6)); dz.forEach((d,i)=>d.textContent=v[i]);
+    const s=v.reduce((a,b)=>a+b,0), who=['自己','下家','對家','上家'][(s-1)%4];
+    document.getElementById('diceRes').textContent=`${v.join(' + ')} = ${s}　→　${who}當莊`;
+  }
+}
+
+/* ============================================================
+   啟動
+   ============================================================ */
+const isDisplay = new URLSearchParams(location.search).has('display');
+function refresh(){ S=load(); if(isDisplay) renderDisplay(); else renderAdmin(); }
+if(bc) bc.onmessage=refresh;
+window.addEventListener('storage', e=>{ if(e.key===KEY) refresh(); });
+document.getElementById(isDisplay?'display':'admin').classList.remove('hidden');
+if(isDisplay){ document.title='麻將錦標賽（投影）'; renderDisplay();
+  // 保險：直接雙擊開檔（file://）時有些瀏覽器不會通知，每 1.5 秒自己檢查一次
+  let last=localStorage.getItem(KEY);
+  setInterval(()=>{ const v=localStorage.getItem(KEY); if(v!==last){ last=v; refresh(); } },1500);
+} else renderAdmin();
+</script>
+</body>
+</html>
