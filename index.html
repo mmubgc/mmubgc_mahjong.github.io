@@ -179,12 +179,22 @@ const R2MAP = {
 };
 const BASE = 10000;
 
+// 報名資料（Google 表單＋社員標記）：名字 → [是否社員, 報名時間]。取桌順序：社員 > 非社員 > 報名時間早
+const REG = {"謝嗣騏":[1,"2026-11-20 11:05:46"],"余洺緯":[1,"2026-11-20 11:09:12"],"黃奎喨":[1,"2026-11-20 11:10:24"],"范植維":[1,"2026-11-20 11:13:12"],"吳紹妘":[0,"2026-11-20 11:14:13"],"魏義麟":[1,"2026-11-20 11:15:37"],"龔紫玉":[1,"2026-11-20 11:19:07"],"鄧翔軒":[0,"2026-11-20 11:51:02"],"林緯豪":[1,"2026-11-20 13:23:04"],"周彥緯":[0,"2026-11-20 13:25:28"],"黃柏學":[1,"2026-11-20 13:27:51"],"黃柏翔":[1,"2026-11-20 14:01:56"],"陳庭玉":[1,"2026-11-20 15:42:09"],"溫堉幀":[0,"2026-11-20 21:16:27"],"林冠錥":[1,"2026-11-20 21:26:32"],"周紜霈":[1,"2026-11-22 16:41:38"],"尤浩名":[1,"2026-11-22 20:15:14"],"郭原亨":[1,"2026-11-22 20:15:47"],"陳彥博":[1,"2026-11-23 01:49:57"],"段玟":[1,"2026-11-25 18:29:06"],"張鈞程":[0,"2026-11-25 20:37:14"],"韓沛哲":[0,"2026-11-26 11:22:28"],"陳哲鵬":[0,"2026-11-26 21:13:58"],"鄭允捷":[0,"2026-11-26 21:15:31"],"廖奎旻":[0,"2026-11-26 21:23:02"],"鄧凱元":[1,"2026-11-26 21:57:22"],"呂昀軒":[0,"2026-11-27 18:51:53"],"陳楚琪":[0,"2026-11-27 18:57:39"],"何濬丞":[0,"2026-11-27 19:01:28"],"梁宇睿":[0,"2026-11-27 19:05:26"],"黃嵩博":[0,"2026-11-27 19:28:12"],"傅紹銘":[0,"2026-11-27 20:22:31"],"陳勉均":[0,"2026-11-27 20:24:51"],"林姜伊":[1,"2026-11-29 18:31:25"],"吳家椗":[0,"2026-12-01 10:06:21"],"呂冠誼":[0,"2026-12-01 10:07:09"],"廖佑錚":[0,"2026-12-01 10:07:34"],"林宏洋":[0,"2026-12-01 10:07:48"],"高章翊":[0,"2026-12-02 00:29:07"],"李愷彤":[0,"2026-12-03 00:14:59"],"鄭皓之":[0,"2026-12-03 13:51:15"],"謝堡勝":[0,"2026-12-03 13:51:19"],"陳韻文":[0,"2026-12-03 13:57:32"],"陳湘芸":[0,"2026-12-03 18:00:48"],"洪瑞澤":[0,"2026-12-04 01:59:19"],"洪宇瀚":[0,"2026-12-04 12:39:31"],"鍾鋆澈":[0,"2026-12-04 18:39:44"],"林宜鋒":[0,"2026-12-04 19:42:01"]};
+const REG_ALIAS = {'黃博學':'黃柏學'};
+function regOf(name){ return REG[name] || REG[REG_ALIAS[name]] || null; }
+function priorityList(list){
+  return list.map((p,i)=>({p,i,r:regOf(p.name)}))
+    .sort((a,b)=> (a.r?0:1)-(b.r?0:1) || (b.r&&a.r ? (b.r[0]-a.r[0]) || a.r[1].localeCompare(b.r[1]) : a.i-b.i))
+    .map(x=>x.p);
+}
 // 預設參賽名單（32 人，順序同簽到表編號 1–32）
 const PRESET = ['林冠錥','尤浩名','黃奎喨','陳哲鵬','黃柏學','周彥緯','廖奎旻','陳彥博','傅紹銘','洪宇瀚','高章翊','韓沛哲','鄭皓之','李愷彤','周紜霈','鄧翔軒','陳韻文','林緯豪','陳勉均','魏義麟','余洺緯','張鈞程','吳家椗','呂冠誼','洪瑞澤','林宏洋','廖佑錚','陳楚琪','呂昀軒','鍾鋆澈','何濬丞','黃嵩博'];
 const presetPlayers = () => PRESET.map((name,i)=>({id:'p'+String(i+1).padStart(2,'0'), name, dept:''}));
 function blank(){
   return {
     players:presetPlayers(), // {id,name,dept}
+    waitlist:[],         // 候補 {id,name,dept}
     drawNo:{},           // 抽籤號碼 {pid: 號碼}，號碼＝第一輪座位號
     r1:null,             // {tables:[[pid,pid,pid,pid],...]}
     r1pts:{},            // {tableIdx: [n,n,n,n]}
@@ -442,10 +452,23 @@ function pagePlayers(){
       <button class="btn sec warn" onclick="unlockPlayers()">解除鎖定，修改名單</button></div>`:''}
   </div>
   <div class="card"><h2>目前名單（${S.players.length} 人）</h2>
-    ${S.players.length && S.players.length%4 ? `<p class="err">人數 ${S.players.length} 不是 4 的倍數，還差 ${4-S.players.length%4} 人才能剛好分桌。</p>`:''}
-    <table class="list"><tr><th>#</th><th>姓名</th><th>系級</th><th></th></tr>
-    ${S.players.map((p,i)=>`<tr><td>${i+1}</td><td>${esc(p.name)}</td><td class="note">${esc(p.dept||'')}</td><td>${locked?'':`<button class="mini" onclick="delPlayer('${p.id}')">移除</button>`}</td></tr>`).join('')}
+    <div class="row" style="margin-bottom:8px">
+      <button class="btn" ${locked?'disabled':''} onclick="takeTables()">取桌人數</button>
+      <span class="note">依「社員 ＞ 非社員 ＞ 報名時間」排順序，只留能坐滿的人數（4 的倍數，最多 32 人），多出來的人移到下方「候補」。</span>
+    </div>
+    ${S.players.length && S.players.length%4 ? `<p class="err">人數 ${S.players.length} 不是 4 的倍數，還差 ${4-S.players.length%4} 人才能剛好分桌（或按「取桌人數」把多的人移到候補）。</p>`:''}
+    <table class="list"><tr><th>#</th><th>姓名</th><th>系級</th><th>身分</th><th>報名時間</th><th></th></tr>
+    ${S.players.map((p,i)=>{ const r=regOf(p.name); return `<tr><td>${i+1}</td><td>${esc(p.name)}</td><td class="note">${esc(p.dept||'')}</td>
+      <td class="note">${r?(r[0]?'社員':'非社員'):'無報名資料'}</td><td class="note">${r?r[1].slice(5,16):''}</td>
+      <td>${locked?'':`<button class="mini" onclick="delPlayer('${p.id}')">移除</button>`}</td></tr>`; }).join('')}
     </table>
+    ${S.waitlist.length?`<h2 style="margin-top:18px">候補（${S.waitlist.length} 人）</h2>
+    <table class="list"><tr><th>候補順位</th><th>姓名</th><th>身分</th><th>報名時間</th><th></th><th></th></tr>
+    ${S.waitlist.map((p,i)=>{ const r=regOf(p.name); return `<tr><td>${i+1}</td><td>${esc(p.name)} <span class="tag" style="background:#f3d9a4">候補</span></td>
+      <td class="note">${r?(r[0]?'社員':'非社員'):'無報名資料'}</td><td class="note">${r?r[1].slice(5,16):''}</td>
+      <td>${locked?'':`<button class="mini" onclick="fromWait('${p.id}')">補上</button>`}</td>
+      <td>${locked?'':`<button class="mini" onclick="delWait('${p.id}')">刪除</button>`}</td></tr>`; }).join('')}
+    </table>`:''}
   </div>`;
 }
 let uid = () => 'p'+Math.random().toString(36).slice(2,9);
@@ -487,6 +510,25 @@ function unlockPlayers(){
   S.r1=null; S.r1pts={}; S.r1order={}; S.r2=null; S.r2pts={}; S.r2order={}; S.winds={}; S.finalOrder=null; S.r2stale=false;
   S.view='list'; save(); renderAdmin();
 }
+function takeTables(){
+  const all=priorityList(S.players.concat(S.waitlist));
+  const keepN=Math.min(32, Math.floor(all.length/4)*4);
+  if(keepN<4){ alert('人數不到 4 人，無法分桌。'); return; }
+  const keep=all.slice(0,keepN), wait=all.slice(keepN);
+  const out=S.players.filter(p=>!keep.includes(p)), back=S.waitlist.filter(p=>keep.includes(p));
+  const msg=`取 ${keepN} 人（${keepN/4} 桌）。`
+    + (out.length?`\n移到候補：${out.map(p=>p.name).join('、')}`:'')
+    + (back.length?`\n從候補補上：${back.map(p=>p.name).join('、')}`:'')
+    + (!out.length&&!back.length?'\n名單不用變動。':'')
+    + '\n\n確定？';
+  if(!confirm(msg)) return;
+  // 留下的人維持原本名單順序（補上的人接在後面），候補依順位排
+  S.players=S.players.filter(p=>keep.includes(p)).concat(back);
+  S.waitlist=wait;
+  save(); renderAdmin();
+}
+function fromWait(id){ const p=S.waitlist.find(x=>x.id===id); if(!p) return; S.waitlist=S.waitlist.filter(x=>x.id!==id); S.players.push(p); save(); renderAdmin(); }
+function delWait(id){ if(!confirm('從候補刪除？')) return; S.waitlist=S.waitlist.filter(x=>x.id!==id); save(); renderAdmin(); }
 function delPlayer(id){ S.players=S.players.filter(p=>p.id!==id); save(); renderAdmin(); }
 function clearPlayers(){ S.players=[]; save(); renderAdmin(); }
 function loadPreset(){ S.players=presetPlayers(); save(); renderAdmin(); }
