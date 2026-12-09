@@ -109,8 +109,6 @@ table.list.draw tr.bad td{background:#fbe3e0}
 #display .alltbl tr.top td{background:#e2c57a;border-bottom-color:#c9a95a}
 #display .alltbl tr.top td:first-child{color:var(--red);font-weight:900;font-family:"Noto Serif TC",serif}
 #display .alltbl tr.top td.tt{color:var(--ink)}
-#loginbtn{position:fixed;left:10px;bottom:10px;background:transparent;color:var(--gold);border:1px solid var(--gold);border-radius:6px;padding:6px 12px;font-size:13px;opacity:.55}
-#loginbtn:hover{opacity:1}
 #netbad{position:fixed;left:50%;top:8px;transform:translateX(-50%);background:var(--red);color:#fff;padding:6px 14px;border-radius:6px;font-size:14px;font-weight:700}
 @media (max-width:700px){
   #admin header{padding:10px 12px;gap:8px}
@@ -140,10 +138,15 @@ table.list.draw tr.bad td{background:#fbe3e0}
     <span class="sp"></span>
     <button class="hbtn" onclick="openDisplay()">開投影頁</button>
     <button class="hbtn" onclick="exportJSON()">匯出備份</button>
-    <label class="hbtn">匯入備份<input type="file" accept=".json" class="hidden" onchange="importJSON(this)"></label>
+    <label class="hbtn" id="importBtn">匯入備份<input type="file" accept=".json" class="hidden" onchange="importJSON(this)"></label>
     <button class="hbtn" onclick="exportCSV()">匯出成績 CSV</button>
     <span id="syncLabel" class="note" style="color:#cfc2a0"></span>
     <button class="hbtn" id="logoutBtn" onclick="if(confirm('登出管理員？這支裝置之後就只能看。'))logout()">登出</button>
+    <form id="loginBox" class="hidden" onsubmit="login();return false;" style="display:flex;gap:6px;align-items:center">
+      <span class="note" style="color:#ffd98a;font-weight:700">👀 檢視模式（只能看）</span>
+      <input type="password" id="pwIn" placeholder="管理員密碼" autocomplete="current-password" style="width:120px;padding:4px 8px;border-radius:6px;border:1px solid #cfc2a0">
+      <button class="hbtn" type="submit">登入編輯</button>
+    </form>
   </header>
   <nav class="steps" id="steps"></nav>
   <main id="page"></main>
@@ -153,7 +156,6 @@ table.list.draw tr.bad td{background:#fbe3e0}
 <div id="display" class="hidden">
   <div id="dview"></div>
   <button id="dicebtn" onclick="openDice()">擲骰子決定莊家</button>
-  <button id="loginbtn" class="hidden" onclick="login()">管理員登入</button>
   <div id="netbad" style="display:none">連不到雲端，顯示的可能不是最新成績</div>
   <div id="dice" class="hidden">
     <button class="x" onclick="closeDice()">關閉</button>
@@ -228,7 +230,8 @@ const API = API_PARAM || API_DEFAULT;
 const homeURL = () => location.pathname + (API_PARAM ? '?api='+encodeURIComponent(API_PARAM) : '');
 const PWKEY = 'mj-admin-pw';
 const isDisplayParam = new URLSearchParams(location.search).has('display');
-const isAdmin = !isDisplayParam && (!API || !!localStorage.getItem(PWKEY));
+const isAdmin = !isDisplayParam && (!API || !!localStorage.getItem(PWKEY));   // 能編輯
+const isViewer = !isDisplayParam && !isAdmin;   // 沒登入：看得到整個管理頁，但只能看
 let rev=-1, pushing=false, dirty=false, pushT=null;
 function cloudData(){ const o=Object.assign({},S); delete o.tab; return JSON.stringify(o); }
 function setSync(msg, bad){ const el=document.getElementById('syncLabel'); if(el){ el.textContent=msg; el.style.color=bad?'#ffb4a8':'#cfc2a0'; } }
@@ -254,7 +257,7 @@ async function pull(){
       rev=r.rev; const tab=S.tab;
       S=Object.assign(blank(), JSON.parse(r.data)); S.tab=tab;
       try{ localStorage.setItem(KEY, JSON.stringify(S)); }catch(e){}
-      if(isAdmin){ const a=document.activeElement; if(!(a && /INPUT|TEXTAREA|SELECT/.test(a.tagName))) renderAdmin(); }
+      if(!isDisplay){ const a=document.activeElement; if(!(a && /INPUT|TEXTAREA|SELECT/.test(a.tagName))) renderAdmin(); }
       else renderDisplay();
     } else if(r.rev===0 && isAdmin && rev===-1){ rev=0; push(); }   // 雲端還沒有資料：把這台的資料傳上去
     else rev=r.rev;
@@ -266,7 +269,7 @@ async function pull(){
   }
 }
 async function login(){
-  const pw=prompt('管理員密碼'); if(!pw) return;
+  const el=document.getElementById('pwIn'); const pw=el?el.value.trim():''; if(!pw){ if(el) el.focus(); return; }
   try{
     const r=await fetch(API,{method:'POST',body:JSON.stringify({action:'check',pw})}).then(r=>r.json());
     if(!r.ok){ alert(r.error||'密碼錯誤'); return; }
@@ -435,6 +438,12 @@ function renderAdmin(){
   const fn = {players:pagePlayers, draw:pageDraw, seat1:pageSeat1, score1:pageScore1, seat2:pageSeat2, score2:pageScore2, final:pageFinal, pen:pagePen, proj:pageProj}[S.tab];
   document.getElementById('page').innerHTML = fn();
   if(S.tab==='draw') drawRefresh();
+  if(isViewer) lockReadOnly();
+}
+// 檢視模式：頁面上所有能改資料的欄位、按鈕都鎖住（分頁切換、匯出、開投影頁照常可用）
+function lockReadOnly(){
+  document.querySelectorAll('#page input, #page select, #page textarea, #page button').forEach(el=>{ el.disabled=true; el.style.cursor='not-allowed'; });
+  document.querySelectorAll('#page [onclick]').forEach(el=>el.removeAttribute('onclick'));
 }
 function go(k){ S.tab=k; save(); renderAdmin(); }
 
@@ -906,7 +915,7 @@ function rollDice(){
 /* ============================================================
    啟動
    ============================================================ */
-const isDisplay = !isAdmin;   // 沒登入的人（或 ?display）都只看投影畫面
+const isDisplay = isDisplayParam;   // 只有 ?display 是投影畫面；沒登入的人看唯讀管理頁
 function refresh(){ S=load(); if(isDisplay) renderDisplay(); else renderAdmin(); }
 if(bc) bc.onmessage=refresh;
 window.addEventListener('storage', e=>{ if(e.key===KEY) refresh(); });
@@ -916,10 +925,10 @@ if(isDisplay){ document.title='麻將錦標賽（投影）'; renderDisplay();
   let last=localStorage.getItem(KEY);
   setInterval(()=>{ const v=localStorage.getItem(KEY); if(v!==last){ last=v; refresh(); } },1500);
 } else renderAdmin();
+if(isViewer){ document.getElementById('loginBox').classList.remove('hidden'); document.getElementById('logoutBtn').remove(); document.getElementById('importBtn').remove(); }
 if(API){
-  if(isDisplay && !isDisplayParam) document.getElementById('loginbtn').classList.remove('hidden');
-  if(!isDisplay) setSync('連線中…'); else document.getElementById('logoutBtn')?.remove();
-  pull(); setInterval(pull, isDisplay?3000:8000);
+  if(isAdmin) setSync('連線中…'); else document.getElementById('logoutBtn')?.remove();
+  pull(); setInterval(pull, isAdmin?8000:3000);
   document.addEventListener('visibilitychange',()=>{ if(!document.hidden) pull(); });
 } else document.getElementById('logoutBtn').remove();
 </script>
