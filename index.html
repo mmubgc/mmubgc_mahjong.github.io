@@ -360,6 +360,9 @@ function r1Points(pid){ if(!S.r1) return 0; const t=S.r1.tables.findIndex(tb=>tb
 function r2Points(pid){ if(!S.r2) return 0; const k=r2Keys().find(k=>S.r2.tables[k].includes(pid)); if(!k||!S.r2pts[k]) return 0; return Number(S.r2pts[k][S.r2.tables[k].indexOf(pid)]||0)+penOf(pid,2); }
 function totalOf(pid){ return r1Points(pid)+r2Points(pid); }
 // 未解決的同分（影響晉級／名次的才算）
+function crossTies(res, n, includeResolved){ // 跨越第 n / n+1 名的同分（會影響誰晉級）
+  return res.ties.filter(g=>{ if(!includeResolved && res.resolved(g)) return false; const idx=g.map(pid=>res.ranked.findIndex(r=>r.pid===pid)); return Math.min(...idx) < n && Math.max(...idx) >= n; });
+}
 function blockingTies(res, cut, includeResolved){ // cut: 前幾名有差別（第一輪 32 人＝3 個邊界都重要：1/2 決定分組，2/3 決定晉級）
   return res.ties.filter(g=>{ if(!includeResolved && res.resolved(g)) return false; const idx=g.map(pid=>res.ranked.findIndex(r=>r.pid===pid)); return Math.min(...idx) < cut; });
 }
@@ -399,7 +402,7 @@ function buildR2(){
 // 最終排名
 function finalList(){
   let pool;
-  if(is32()) pool = r2Keys().map(k=>r2Result(k)).filter(r=>r.complete).map(r=>r.ranked[0].pid);
+  if(is32()) pool = r2Keys().map(k=>r2Result(k)).filter(r=>r.complete).flatMap(r=>r.ranked.slice(0,2).map(x=>x.pid)); // 第二輪各桌先取前 2 名（共 8 人），再比累計
   else pool = S.players.map(p=>p.id);
   let rows = pool.map(pid=>({pid, r1:r1Points(pid), r2:r2Points(pid), tot:totalOf(pid)}));
   rows.sort((a,b)=> b.tot-a.tot || (S.finalOrder ? S.finalOrder.indexOf(a.pid)-S.finalOrder.indexOf(b.pid) : 0));
@@ -666,7 +669,7 @@ function scoreCard(title, key, pids, ptsArr, res, round, advN){
   });
   if(res.complete){
     html+=`<div class="sum ${res.sumOk?'ok':'err'}">四人合計 ${res.sum.toLocaleString()}${res.sumOk?'':`（差 ${(BASE*4-res.sum).toLocaleString()}，請再核對）`}</div>`;
-    const bt=advN?blockingTies(res, advN===1?1:3, true):[];
+    const bt=advN?(round===2?crossTies(res, advN, true):blockingTies(res, advN===1?1:3, true)):[];
     bt.forEach(g=>{
       html+=`<div class="tiebox">同分 ${res.ranked.find(r=>r.pid===g[0]).score.toLocaleString()}：${res.resolved(g)?'已排好順序（可再調整）':'請排出順序'} `+
         g.map(pid=>`<button class="mini" onclick="bump(${round},'${key}','${pid}')">${esc(P(pid).name)} ↑</button>`).join(' ')+`</div>`;
@@ -699,9 +702,9 @@ function pageScore1(){
 }
 function pageScore2(){
   if(!S.r2) return `<div class="card"><p class="note">請先到「第二輪分桌」產生分桌。</p></div>`;
-  let h=`<div class="card"><h2>第二輪成績</h2><p class="note">${is32()?'每桌第 1 名（✓）進四強，四強再依「第一輪＋第二輪」累計點數排名。':'所有人依兩將累計點數排名。'}</p>
+  let h=`<div class="card"><h2>第二輪成績</h2><p class="note">${is32()?'每桌前 2 名（✓）進入總排名（共 8 人），再依「第一輪＋第二輪」累計點數排出冠亞季殿。':'所有人依兩將累計點數排名。'}</p>
     <div class="row"><button class="btn sec" onclick="showOnProj('res2')">投影第二輪成績</button></div></div><div class="grid">`;
-  r2Keys().forEach(k=>{ h+=scoreCard(is32()?`${k} 桌`:`第 ${k} 桌`, k, S.r2.tables[k], S.r2pts[k], r2Result(k), 2, is32()?1:0); });
+  r2Keys().forEach(k=>{ h+=scoreCard(is32()?`${k} 桌`:`第 ${k} 桌`, k, S.r2.tables[k], S.r2pts[k], r2Result(k), 2, is32()?2:0); });
   return h+`</div>`;
 }
 
@@ -743,7 +746,7 @@ function setWind(k,pid,w){ S.winds[k]=S.winds[k]||{}; if(w) S.winds[k][pid]=w; e
 
 /* ---- 6. 總排名 ---- */
 const PLACES=['冠軍','亞軍','季軍','殿軍'];
-// 所有人的完整排名：32 人制 = 四強（依累計）→ 其他第二輪選手（依累計）→ 第一輪止步（依第一場點數）
+// 所有人的完整排名：32 人制 = 第二輪各桌前 2 名（8 人，依累計）→ 其他第二輪選手（依累計）→ 第一輪止步（依第一場點數）
 function rowOf(pid){ return {pid, r1:r1Points(pid), r2:r2Points(pid), tot:totalOf(pid)}; }
 function r1Where(pid){ if(!S.r1) return ''; const t=S.r1.tables.findIndex(tb=>tb.includes(pid)); if(t<0) return ''; const si=seatInfo(t,0); return si?`${si.room} ${si.tk}`:`第 ${t+1} 桌`; }
 function r2Where(pid){ if(!S.r2) return ''; const k=r2Keys().find(k=>S.r2.tables[k].includes(pid)); return k?(is32()?`${k} 桌`:`第 ${k} 桌`):''; }
@@ -755,18 +758,18 @@ function fullRanking(){
   const inTop = new Set(top.map(r=>r.pid));
   const g2 = S.players.map(p=>p.id).filter(pid=>!inTop.has(pid) && playedR2(pid)).map(rowOf).sort((a,b)=>b.tot-a.tot);
   const g3 = S.players.map(p=>p.id).filter(pid=>!inTop.has(pid) && !playedR2(pid)).map(rowOf).sort((a,b)=>b.r1-a.r1);
-  return [...top.map(r=>({...r,stage:'四強'})), ...g2.map(r=>({...r,stage:'第二輪'})), ...g3.map(r=>({...r,stage:'第一輪止步'}))];
+  return [...top.map(r=>({...r,stage:'各桌前2'})), ...g2.map(r=>({...r,stage:'第二輪'})), ...g3.map(r=>({...r,stage:'第一輪止步'}))];
 }
 const fmt = n => Number(n).toLocaleString();
-function placeLabel(i, r){ return (i<4 && (r.stage==='四強' || !is32())) ? PLACES[i] : String(i+1); }
+function placeLabel(i, r){ return (i<4 && (r.stage==='各桌前2' || !is32())) ? PLACES[i] : String(i+1); }
 function pageFinal(){
   if(!S.r1) return `<div class="card"><p class="note">第一輪還沒開始。</p></div>`;
   const rows=fullRanking(); const done=S.r2 && r2Done();
   const ties=S.r2?finalTies(finalList(), 4):[];
   let h=`<div class="card"><h2>總排名（第一場＋第二場累計）</h2>
-    <p class="note">${is32()?'四強依兩場累計排名；其他第二輪選手依累計排名；第一輪止步的依第一場點數排名。':'所有人依兩場累計點數排名。'}點數已含罰分。</p>
+    <p class="note">${is32()?'第二輪各桌先取前 2 名（共 8 人），再依兩場累計排出冠亞季殿；其他第二輪選手依累計排名；第一輪止步的依第一場點數排名。':'所有人依兩場累計點數排名。'}點數已含罰分。</p>
     ${S.r2?(done?'':'<p class="err">第二場還有桌次沒輸入完，排名會變動。</p>'):'<p class="err">第二場還沒開始，目前只有第一場成績。</p>'}
-    ${is32() && S.r2 && r2Keys().some(k=>{const r=r2Result(k); return r.complete && blockingTies(r,1).length;})?'<p class="err">第二場有桌次第 1 名同分還沒排順序，四強名單未定，請到「第二輪成績」處理。</p>':''}
+    ${is32() && S.r2 && r2Keys().some(k=>{const r=r2Result(k); return r.complete && crossTies(r,2).length;})?'<p class="err">第二場有桌次第 2、3 名同分還沒排順序，進入總排名的名單未定，請到「第二輪成績」處理。</p>':''}
     <div class="row"><button class="btn" onclick="showOnProj('final')">投影前四名</button><button class="btn sec" onclick="showOnProj('allres')">投影所有人成績</button></div></div>
     <div class="card"><table class="list rank"><tr><th>名次</th><th>姓名</th><th style="text-align:right">第一場</th><th style="text-align:right">第二場</th><th style="text-align:right">累計</th>${is32()?'<th>晉級</th>':''}</tr>
     ${rows.map((r,i)=>{ const pl=placeLabel(i,r), two=playedR2(r.pid);
@@ -866,8 +869,8 @@ function renderDisplay(){
       }).join('')+`</div>`;
   }else if(v==='res2'){
     if(!S.r2){ el.innerHTML=head('第二輪成績')+'<div class="big">尚未開始</div>'; return; }
-    el.innerHTML=head('第二輪 成績', is32()?'紅字＝進入四強':'')+`<div class="dgrid" style="${cols(is32()?2:4)}">`+
-      r2Keys().map(k=>resCard(is32()?k+' 桌':'第 '+k+' 桌', S.r2.tables[k], r2Result(k), is32()?1:0)).join('')+`</div>`;
+    el.innerHTML=head('第二輪 成績', is32()?'紅字＝各桌前 2 名，進入總排名':'')+`<div class="dgrid" style="${cols(is32()?2:4)}">`+
+      r2Keys().map(k=>resCard(is32()?k+' 桌':'第 '+k+' 桌', S.r2.tables[k], r2Result(k), is32()?2:0)).join('')+`</div>`;
   }else if(v==='allres'){
     const rows=fullRanking();
     if(!rows.length){ el.innerHTML=head('所有人成績')+'<div class="big">尚未開始</div>'; return; }
